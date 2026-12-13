@@ -1,0 +1,9 @@
+{
+  "dataset": "demo",
+  "config": {
+    "template": 3,
+    "start": "2022-01-03",
+    "end": "2022-12-28",
+    "frequency": "monthly"
+  }
+}

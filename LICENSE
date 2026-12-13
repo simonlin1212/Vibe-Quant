@@ -1,0 +1,149 @@
+Vibe-Quant 个人非商业使用许可 1.0
+Vibe-Quant Personal Noncommercial License 1.0
+Vibe-Quant 개인 비상업적 사용 라이선스 1.0
+
+Copyright (c) 2026 Simon Lin
+simonlin0423@gmail.com
+
+简体中文（正式条款）
+
+1. 适用范围
+
+本许可适用于 Simon Lin 有权授权且随本许可提供的 Vibe-Quant 代码、文档、
+Agent 技能、示例和其他项目材料，以下统称“本项目”。第三方材料、行情数据
+和外部服务仍适用各自条款。本许可不限制法律赋予且不得通过合同排除的权利，
+也不撤销任何人此前已合法取得的许可。
+
+2. 个人自用
+
+在遵守本许可的前提下，Simon Lin 允许自然人在全球范围内免费、非独占地为
+本人下载、复制、安装、运行和修改本项目，包括使用 AI Agent 辅助学习、研究、
+回测和复盘。你可以用本项目为自己管理自有资金、作出个人投资决策。仅因本人
+投资获得收益，不视为商用。此项许可不可转让或再许可。
+
+3. 非商业交流
+
+你可以无偿分享自己撰写的研究结论、图表和回测摘要，向原项目提交改进，
+也可以在代码托管平台为上述用途派生仓库（Fork）。复制或派生本项目时须保留
+版权声明和本许可。除上述情形或适用法律另有规定外，本许可不授权向他人分发
+本项目或其修改版，也不授权将其作为服务提供给他人。
+
+4. 禁止商用
+
+未经 Simon Lin 另行书面授权，任何人不得将本项目或其修改版用于商业目的，
+不得为公司、机构、雇主或客户使用本项目。即使不对外收费，企业内部研究、
+交易或产品开发也不在个人授权范围内。禁止的用途包括出售、出租或打包销售
+本项目，提供收费软件、托管服务（SaaS）、API、付费课程、投顾或交易信号，代他人管理
+资金，以及通过本项目获取订阅费、佣金、广告收入或其他商业利益。
+
+5. 权利保留、终止与责任
+
+未明确授予的权利由各权利人保留。违反本许可时，本许可授予你的权利自动终止。
+本项目按原样提供，不构成投资建议，也不保证数据准确、结果可靠或投资获利。
+在适用法律允许的最大范围内，许可人不提供任何明示或默示保证，对使用或无法
+使用本项目产生的损失不承担责任。
+
+英文和韩文译文供阅读。如有歧义，以简体中文正式条款为准。
+
+English translation
+
+1. Scope
+
+This license covers Vibe-Quant code, documentation, AI agent skills, examples
+and other project materials that Simon Lin has the right to license and
+supplies under these terms (the Project). Third-party materials, market data
+and external services remain subject to their own terms. This license does
+not limit rights that applicable law makes nonwaivable or revoke licenses
+previously and lawfully obtained.
+
+2. Personal use
+
+Subject to these terms, Simon Lin grants individuals a worldwide, free,
+nonexclusive license to download, copy, install, run and modify the Project
+for their own use. This includes study, research, backtesting and trade
+reviews assisted by AI agents. You may use the Project to manage your own
+money and make personal investment decisions. Earning a return on your own
+investments does not by itself constitute commercial use. You may not transfer
+or sublicense these rights.
+
+3. Noncommercial collaboration
+
+You may share your own research findings, charts and backtest summaries free
+of charge, submit improvements to the original project and fork the repository
+on a code hosting platform for the permitted purposes. Keep the copyright
+notice and this license in copies and forks. Except as allowed above or by
+applicable law, this license does not authorize distribution of the Project
+or modified versions to others, or offering them to others as a service.
+
+4. No commercial use
+
+Without separate written permission from Simon Lin, no one may use the
+Project or modified versions for commercial purposes or on behalf of a
+company, institution, employer or client. Internal business research, trading
+and product development are outside the personal license even if no external
+fee is charged. Prohibited uses include selling, renting or bundling the
+Project for sale, providing paid software, hosted services (SaaS), APIs, paid
+courses, investment advice or trading signals, managing other people's money,
+and using the Project to earn subscriptions, commissions, advertising revenue
+or other commercial benefits.
+
+5. Reserved rights, termination and liability
+
+The respective rights holders reserve all rights not expressly granted.
+Your rights under this license terminate automatically upon breach. The
+Project is provided as is. It offers no investment advice or assurance of
+accurate data, reliable results or investment returns. To the fullest extent
+permitted by applicable law, the licensor disclaims all express and implied
+warranties and liability for losses arising from use of the Project or an
+inability to use it.
+
+The English and Korean translations are for convenience. The Simplified
+Chinese terms govern in case of ambiguity.
+
+한국어 번역
+
+1. 적용 범위
+
+이 라이선스는 Simon Lin이 이용을 허락할 권한을 가지고 이 조건에 따라 제공하는
+Vibe-Quant 코드, 문서, AI 에이전트 스킬, 예제 및 기타 프로젝트 자료(이하
+‘프로젝트’)에 적용됩니다. 제3자 자료, 시세 데이터 및 외부 서비스에는 각각의
+이용 조건이 적용됩니다. 이 라이선스는 관련 법률상 계약으로 배제할 수 없는
+권리를 제한하거나 이전에 적법하게 취득한 이용 허락을 철회하지 않습니다.
+
+2. 개인 사용
+
+이 조건을 준수하는 개인은 전 세계에서 본인이 사용할 목적으로 프로젝트를 무료로
+다운로드, 복사, 설치, 실행 및 수정할 수 있습니다. Simon Lin이 부여하는 이 권리는
+비독점적이며 AI 에이전트를 활용한 학습, 연구, 백테스트 및 거래 복기를 포함합니다.
+본인 자금 관리와 개인 투자 판단에 프로젝트를 사용할 수 있습니다. 본인 투자에서
+수익이 발생했다는 사실만으로 상업적 사용으로 보지는 않습니다. 이용 권한을 양도하거나
+다른 사람에게 재허락할 수 없습니다.
+
+3. 비상업적 교류
+
+직접 작성한 연구 결과, 차트와 백테스트 요약을 무료로 공유하고 원 프로젝트에
+개선 사항을 제출할 수 있습니다. 허용된 목적을 위해 코드 호스팅 플랫폼에서 저장소를
+포크할 수도 있습니다. 복사본과 포크에는 저작권 표시와 이 라이선스를 유지하세요.
+이 조항이나 관련 법률에서 허용하는 경우를 제외하고 프로젝트 또는 수정본을 타인에게
+배포하거나 서비스 형태로 제공할 수 없습니다.
+
+4. 상업적 사용 금지
+
+Simon Lin의 별도 서면 허락 없이 프로젝트 또는 수정본을 상업적 목적으로 사용하거나
+회사, 기관, 고용주 또는 고객을 위해 사용할 수 없습니다. 외부에 비용을 청구하지
+않더라도 기업 내부 연구, 거래 및 제품 개발은 개인 이용 허락 범위에 포함되지 않습니다.
+프로젝트 판매, 임대, 묶음 판매, 유료 소프트웨어, 호스팅 서비스(SaaS), API, 유료 강의,
+투자 자문 또는 매매 신호 제공, 타인 자금 운용은 금지됩니다. 프로젝트를 이용해 구독료,
+수수료, 광고 수익이나 기타 상업적 이익을 얻는 행위도 금지됩니다.
+
+5. 권리 유보, 종료 및 책임
+
+명시적으로 부여하지 않은 권리는 각 권리자에게 있습니다. 이 조건을 위반하면
+이 라이선스로 부여된 권리는 자동으로 종료됩니다. 프로젝트는 있는 그대로 제공됩니다.
+투자 자문에 해당하지 않으며 데이터의 정확성, 결과의 신뢰성 또는 투자 수익을
+보장하지 않습니다. 관련 법률이 허용하는 최대 범위에서 이용 허락자는 명시적·묵시적
+보증을 제공하지 않으며 프로젝트를 사용하거나 사용할 수 없어 발생한 손실에 대해
+책임을 지지 않습니다.
+
+영문과 한국어 번역은 이해를 돕기 위한 것입니다. 해석이 불분명할 경우 중국어
+간체 원문이 우선합니다.

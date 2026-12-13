@@ -1,0 +1,23 @@
+{
+  "template": 0,
+  "capital": 100000,
+  "slots": 2,
+  "keep": 3,
+  "frequency": "weekly",
+  "reweight": false,
+  "boards": ["main", "gem", "star"],
+  "min_age": 20,
+  "exclude_st": false,
+  "filters": [
+    {"key": "volume", "op": ">", "value": 0}
+  ],
+  "ranks": [
+    {"key": "bias20", "direction": "asc", "weight": 2},
+    {"key": "vol20", "direction": "asc", "weight": 1}
+  ],
+  "benchmark": "equal",
+  "commission": 0.0003,
+  "min_fee": 5,
+  "stamp": 0.0005,
+  "slippage": 0.0005
+}

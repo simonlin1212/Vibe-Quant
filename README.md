@@ -1,0 +1,175 @@
+<p align="center"><b>简体中文</b> | <a href="README_en.md">English</a> | <a href="README_ko.md">한국어</a></p>
+<h1 align="center">Vibe-Quant</h1>
+<p align="center">
+  <b>下载 Vibe-Quant，让你的 AI Agent 成为你的量化研究员。</b><br>
+  V1.0 · A 股研究 · 离线演示 · 数据清洗 · 多因子选股 · 日频回测 · 社区复盘
+</p>
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="仅限个人非商业使用"></a>
+  <img src="https://img.shields.io/badge/Python-3.9%2B-3572A5.svg" alt="Python 3.9+">
+  <a href="https://github.com/simonlin1212/Vibe-Quant/stargazers"><img src="https://img.shields.io/badge/Star_on-GitHub-24292F.svg" alt="Star on GitHub"></a>
+  <a href="strategies/README.md"><img src="https://img.shields.io/badge/strategies-41-008D83.svg" alt="41 条策略"></a>
+  <a href="docs/backtest.md"><img src="https://img.shields.io/badge/factors-65-007B74.svg" alt="65 个因子"></a>
+</p>
+<p align="center">
+  <a href="https://www.vibe-quant.com/"><b>官网</b></a> · <a href="https://www.vibe-quant.com/community/"><b>策略社区</b></a><br>
+  <a href="#快速开始">快速开始</a> · <a href="#ai-agent">AI Agent</a> · <a href="#策略实验">策略实验</a> · <a href="#历史数据">历史数据</a> · <a href="#社区复盘">社区复盘</a> · <a href="#参与开发">参与开发</a> · <a href="CHANGELOG.md">更新日志</a>
+</p>
+
+---
+
+**只能买 4 只股票，为什么第 5 名留下了，第 4 名却没买？** 打开 VQ01，给它一份已有持仓，再跑一次就能看到答案。你可以在浏览器里逐笔查成交，也可以让 AI Agent 用同一套规则复算。
+
+![Vibe-Quant 本机工作台，净值、回撤和月度收益均来自虚构行情](assets/workbench.png)
+
+## 快速开始
+
+需要 **Python 3.9 或以上版本**。本机程序只用 Python 标准库，下载后可离线体验，无需注册或配置模型密钥。
+
+工作台首次打开时跟随浏览器语言。可在右上角选择 **简体中文 / English / 한국어**，浏览器会记住选择。切换时保留当前参数和回测结果。命令行提示、独立策略文档和社区原帖仍以中文为主。
+
+1. 在 GitHub 选择 **Code → Download ZIP** 并解压，或克隆仓库。
+2. macOS 双击 `启动.command`，Windows 双击 `启动.bat`。也可以在包含 `vibe_quant` 的目录执行下面的命令。
+
+```bash
+python3 -m vibe_quant ui
+```
+
+Windows 可把示例中的 `python3` 换成 `py -3`。默认地址是 [127.0.0.1:8765](http://127.0.0.1:8765/)。使用时保留终端，结束时按 Ctrl+C。
+
+**跑出第一笔成交。** 在顶部选择「合成示例」，打开「策略库」，在搜索框只输入 `VQ01`，选中「小盘均线回归」，再点击「用当前数据回测」。等计算完成，打开「回测报告」→「持仓与成交」→「成交」。保持默认参数，第一行应与下表一致。
+
+| 信号日 | 模拟成交日 | 虚构代码 | 方向 | 股数 | 成交价（元） | 费用（元） |
+|---|---|---|---|---:|---:|---:|
+| 2021-12-27 | 2021-12-28 | 990005 | 买入 | 2,800 | 8.76 | 7.36 |
+
+信号来自前一交易日收盘数据，模拟成交发生在下一交易日开盘。想知道某只股票为什么没有买到，切换到「未成交」查看原因。[入门练习](docs/start.md) · [成交和估值规则](docs/backtest.md)
+
+## AI Agent
+
+[Agent 接入说明](AGENTS.md) · [主技能](SKILL.md) · [Claude Code 入口](CLAUDE.md) · [本机接口](docs/api.md) · [数据来源](docs/data.md)
+
+在 Codex、Claude Code 或 WorkBuddy 中打开仓库，复制下面的任务。浏览器、命令行和 Agent 都调用同一个回测引擎。
+
+> 先读 AGENTS.md。只用合成数据，离线运行 VQ01 的单日筛选和历史回测。把 990005 设为单日筛选的原持仓，解释哪些股票入选、谁被替换。再从历史回测里核对第一笔交易的信号日、成交日和费用。分开说明两份样本，用中文回答，附上对应的社区讨论链接。不要联网或下单。
+
+[6 个 Agent 任务](AGENTS.md)涵盖[策略构建](skills/strategy-builder/SKILL.md)、[策略复核](skills/strategy-review/SKILL.md)、[回测解读](skills/backtest-analysis/SKILL.md)、[参数对照](skills/strategy-optimizer/SKILL.md)、[成交量复盘](skills/daily-review/SKILL.md)和[因子研究](skills/factor-research/SKILL.md)。也可以从命令行逐步复算。
+
+```bash
+python3 -m vibe_quant show 1
+python3 -m vibe_quant demo 1
+python3 -m vibe_quant backtest --strategy 1 --data demo
+```
+
+`show` 列出规则、字段和讨论链接。`demo` 用 180 只虚构股票模拟一个收盘日。`backtest` 使用另一份含 30 只虚构股票、780 个模拟工作日的数据，按所选区间计算组合表现。两份样本各自生成，即使代码相同也不能跨样本追踪同一持仓。
+
+## 策略实验
+
+[41 条公开策略](strategies/README.md)分为量价信号、小市值、红利策略、低波与风控、低估值、多因子组合、质量成长七类。每张卡都有股票池、筛选和排名规则、仓位、调仓条件、运行命令与社区讨论。
+
+| 研究问题 | 从哪条策略开始 | 去哪里看历史研究 |
+|---|---|---|
+| 原持仓怎样改变入选名单？ | [VQ01 小盘均线回归](strategies/VQ01.md) | [留仓规则](https://www.vibe-quant.com/community/?post=53) |
+| 调仓更频繁会多付多少费用？ | [VQ03 月频红利低波](strategies/VQ03.md) | [红利与波动](https://www.vibe-quant.com/community/?post=51) |
+| 盈利收益率和账面市值比如何合并排名？ | [VQ06 价值 EP + BP](strategies/VQ06.md) | [价值组合](https://www.vibe-quant.com/community/?post=48) |
+
+![策略库中的选股条件、数据要求、历史区间和社区入口](assets/library.png)
+
+### VQ01 · 为什么第 5 名能留下
+
+在 macOS 或 Linux 终端保存单日样本，再让第 5 名成为原持仓。Windows 用户可让 Agent 将第一条 Python 命令的输出保存为 UTF-8 文件。运行前确认 `local/case.json` 尚不存在，避免覆盖原文件。
+
+```bash
+mkdir -p local
+python3 -m vibe_quant demo 1 --rows > local/case.json
+python3 -m vibe_quant run 1 --input local/case.json --held 990005
+```
+
+180 只股票中有 177 只通过初筛。系统选出流通市值最小的 8 只，再按 20 日均线乖离率从低到高排序。空仓起步时，第 4 名 `990002` 入选。如果已持有第 5 名 `990005`，它仍在前 8 名的保留范围内，会占用 4 个名额中的一个，`990002` 因而落选。可在 `selected` 中核对 `rank` 和 `retained`。
+
+### VQ03 · 每周换仓会多花多少钱
+
+在「策略搭建」中用「载入 JSON」依次打开[月调仓](examples/vq03-monthly.json)和[周调仓](examples/vq03-weekly.json)，每次载入后点「运行回测」。也可以直接运行下面两条命令。两份配置只有 `frequency` 不同。
+
+```bash
+python3 -m vibe_quant backtest --config examples/vq03-monthly.json
+python3 -m vibe_quant backtest --config examples/vq03-weekly.json
+```
+
+| 合成样本区间 | 调仓周期 | 调仓机会 | 实际模拟成交 | 费用合计（元） |
+|---|---|---:|---:|---:|
+| 2022-01-03 至 2022-12-28 | 每月 | 12 | 18 | 102.26 |
+| 2022-01-03 至 2022-12-28 | 每周 | 52 | 36 | 214.27 |
+
+这次周调仓多花了 **112.01 元**。调仓日可以沿用原持仓，也可以发生多笔买卖。比较两份报告中首次出现不同持仓的日期，就能看到费用从哪里开始分化。[更多实验](docs/lab.md) · [视频配套练习](videos/README.md)
+
+## 历史数据
+
+「数据中心」可以拉取公开日线、导入 CSV、更新已有数据并查看清洗报告。「因子库」列出 65 个内置数值因子，可查看公式、预热期和数据覆盖。「策略搭建」支持自定义筛选、加权排名、持仓上限、调仓周期和交易费用。
+
+| 数据入口 | 适合做什么 | 使用前要核对什么 |
+|---|---|---|
+| 合成示例 | 离线运行全部 41 条模板 | 股票和行情均为虚构，仅用于演示 |
+| [A-Stock-Data](https://github.com/simonlin1212/a-stock-data) 公开日线 | 每次请求 1–20 只沪深 A 股、120–640 个交易日 | 实际覆盖可能更短，历史 ST 状态、市值和财务字段可能缺失 |
+| [本机 CSV](docs/history.md) | 按代码和日期合并数据、补历史字段和自定义因子 | 仅使用信号日当时已知的数据，不能用今天的快照补过去 |
+| [单日筛选](docs/data.md) | `fetch` 可直取 15 条策略的单日字段，另 26 条需补充字段 | 单日字段齐全无法保证整段历史齐全 |
+
+**以下取数命令会联网。** 所选代码会发送给公开行情接口，示例代码仅用于测试。仓库提供取数和清洗程序，真实行情由你在本机获取。数据和保存的策略默认存放在 `~/.vibe-quant`。
+
+```bash
+python3 -m vibe_quant data list
+python3 -m vibe_quant data fetch --codes 600519,000001,600036 --count 360
+```
+
+用返回的 `dataset.id` 替换 `DATASET_ID`。[价量示例](examples/price-volume.json)明确关闭了 ST 过滤。要剔除风险警示股票，先补齐逐日状态并开启该条件。导出时请指定尚不存在的文件名。
+
+```bash
+python3 -m vibe_quant backtest --config examples/price-volume.json --data DATASET_ID
+python3 -m vibe_quant data export --dataset DATASET_ID --out cleaned.csv
+```
+
+复算时保留原数据集和「导出配置」生成的 JSON。配置内含本机数据集编号，不含行情。CSV 可用于检查明细，未必保留完整交易日历。[字段与单位](docs/factors.md) · [命令行和本机接口](docs/api.md)
+
+## 社区复盘
+
+[![点击模拟行情星球打开 Vibe-Quant 官网](assets/home.gif)](https://www.vibe-quant.com/)
+
+在「回测报告」点击「复制讨论摘要」，核对后打开「社区原帖」。例如，复盘 VQ03 时可以问「周调仓有 52 次机会，只成交了 36 笔。哪些调仓日沿用了原持仓？」 附上区间、唯一改动和观察日期，其他人就能跟着检查。
+
+[策略社区](https://www.vibe-quant.com/community/)可直接浏览，登录后可发帖和回复。工作台不会自动发帖或上传持仓。分享前请去掉账户、持仓明细、本机路径和数据集编号。[量化入门](https://www.vibe-quant.com/learn/) · [互动复盘](https://www.vibe-quant.com/agents/)
+
+## 参与开发
+
+| 想核对的环节 | 源码 |
+|---|---|
+| 数据获取和清洗 | [历史日线](vibe_quant/history.py) · [导入导出](vibe_quant/data_io.py) |
+| 策略和因子 | [策略参数](vibe_quant/catalog.json) · [筛选与排名](vibe_quant/rules.py) · [指标计算](vibe_quant/indicators.py) |
+| 回测与交易记录 | [信号与报告](vibe_quant/backtest.py) · [成交与费用](vibe_quant/execution.py) |
+| 本机应用 | [网页](vibe_quant/ui/) · [本机服务](vibe_quant/server.py) |
+
+提交改动前，请在仓库根目录运行[离线测试](tests/)。反馈问题时附上可用合成数据重复的最短步骤，详见[贡献指南](CONTRIBUTING.md)。
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+## 更新日志
+
+版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 免责声明
+
+本项目用于研究和模拟，不连接券商或执行实盘交易，不提供投资建议。组合和基准使用未复权价格估值，现金分红和送转需另行核算。
+
+社区从 60 条历史测试中选出 41 条研究、验证和留出三段年化收益均为正的策略。留出段参与了筛选，存在选择偏差，无法再作独立验证。本机合成演示只用于核对规则。历史和模拟结果均不代表未来收益。
+
+## 许可证
+
+本版本采用自定义的 [Vibe-Quant 个人非商业使用许可 1.0](LICENSE)。
+
+- **个人可以免费使用。** 你可以借助 AI Agent 学习、修改代码、回测，并用自己的资金做投资决策。个人投资获利本身不算商用。欢迎免费分享自己的研究结论和回测摘要。
+- **未经另行书面授权，不得商用。** 禁止企业或机构内部使用、代客理财、转售软件、搭建对外服务或出售交易信号。修改版同样受限。
+
+复制、Fork 和分享的具体条件见 [LICENSE](LICENSE)。如需其他用途的授权，请联系下方邮箱。
+
+**作者：** Simon 林 · X [@linsizhen](https://x.com/linsizhen) · 邮箱：[simonlin0423@gmail.com](mailto:simonlin0423@gmail.com)

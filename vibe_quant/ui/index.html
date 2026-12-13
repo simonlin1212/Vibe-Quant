@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b141b">
+  <title>Vibe-Quant</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/messages.js" defer></script>
+  <script src="/i18n.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="brand-v" viewBox="0 0 44 40">
+      <defs><linearGradient id="brand-fill" x1="33" y1="4" x2="13" y2="35" gradientUnits="userSpaceOnUse"><stop stop-color="#8bffef"/><stop offset=".48" stop-color="#24ecd6"/><stop offset="1" stop-color="#139bd9"/></linearGradient></defs>
+      <path fill="url(#brand-fill)" d="M0 5h8.8L19 24.5 29.3 5h8.9L21.5 35h-5.2z"/>
+      <path fill="#e6fffc" d="m13.2 5 6 11.4L25.4 5z"/><path fill="#4bf4da" d="m29.3 28.3 4.5-8 8.4 14.8h-9z"/>
+    </symbol>
+    <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 6v12.2c0 1.8 3.4 3.3 7.5 3.3s7.5-1.5 7.5-3.3V6M4.5 12c0 1.7 3.4 3.1 7.5 3.1s7.5-1.4 7.5-3.1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v13m0-13C9.5 4.7 6.5 4.2 3 5v13c3.5-.8 6.5-.3 9 2 2.5-2.3 5.5-2.8 9-2V5c-3.5-.8-6.5-.3-9 2Z"/></symbol>
+    <symbol id="i-factor" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M6 3v18M12 3v18M18 3v18"/><path fill="var(--icon-knob, #142129)" d="M4 7h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 4 2 5-6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M4 15v5h16v-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 19 12 8 18.5V5.5Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="5.5"/><path d="m14.3 14.3 5 5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7-9 9m9 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.3 8.5-6.3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 9h18M3 15h18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H4v12h1"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#workspace" aria-label="Vibe-Quant 策略工作台">
+        <svg class="brand-mark" aria-hidden="true"><use href="#brand-v"/></svg><span>Vibe-Quant</span><small>V1.0</small>
+      </a>
+      <nav class="navigation" aria-label="工作区">
+        <button type="button" data-view="data"><svg class="icon"><use href="#i-data"/></svg>数据中心</button>
+        <button type="button" data-view="library"><svg class="icon"><use href="#i-book"/></svg>策略库</button>
+        <button type="button" data-view="factors"><svg class="icon"><use href="#i-factor"/></svg>因子库</button>
+        <button type="button" data-view="workspace" class="active" aria-current="page"><svg class="icon"><use href="#i-edit"/></svg>策略搭建</button>
+        <button type="button" data-view="report"><svg class="icon"><use href="#i-chart"/></svg>回测报告</button>
+      </nav>
+      <div class="topbar-context">
+        <span class="local-status"><i></i>本机运行</span>
+        <select id="active-dataset" aria-label="当前数据集" disabled><option>载入数据集</option></select>
+        <nav class="site-links" aria-label="官网与联系">
+          <a href="https://www.vibe-quant.com/" target="_blank" rel="noopener noreferrer"><span><span class="site-name">Vibe-Quant </span>官网</span><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+          <a href="https://www.vibe-quant.com/community/" target="_blank" rel="noopener noreferrer">社区<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+          <a class="contact-email" href="mailto:simonlin0423@gmail.com"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>simonlin0423@gmail.com</a>
+        </nav>
+        <label class="language-picker">
+          <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+          <select id="language" aria-label="工作台语言" title="语言">
+            <option value="zh" lang="zh-CN">简体中文</option>
+            <option value="en" lang="en">English</option>
+            <option value="ko" lang="ko">한국어</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-shell">
+    <section id="workspace" class="screen" aria-labelledby="workspace-title">
+      <header class="page-head">
+        <div><h1 id="workspace-title">策略工作台</h1><p id="workspace-context">正在载入本机数据</p></div>
+        <div class="page-actions">
+          <button type="button" id="my-strategies" class="button"><svg class="icon"><use href="#i-folder"/></svg>我的策略</button>
+          <button type="button" id="load-config" class="button"><svg class="icon"><use href="#i-upload"/></svg>载入 JSON</button>
+          <button type="button" id="export-config" class="button"><svg class="icon"><use href="#i-download"/></svg>导出配置</button>
+          <button type="button" id="run-backtest" class="button primary" disabled><svg class="icon"><use href="#i-play"/></svg><span>运行回测</span></button>
+          <input type="file" id="config-file" accept=".json,application/json" hidden>
+        </div>
+      </header>
+
+      <div class="work-grid">
+        <aside class="panel setup" aria-label="策略参数">
+          <div class="panel-head setup-head">
+            <div class="section-title"><svg class="icon"><use href="#i-edit"/></svg><h2>策略设置</h2></div>
+            <span id="template-status" class="status-chip">自定义</span>
+          </div>
+          <form id="strategy-form" novalidate>
+            <div class="form-section">
+              <label class="field"><span>策略来源</span><select name="template" id="template-select"><option value="0">自定义组合</option></select></label>
+              <details id="locked-rules" class="locked-rules" hidden><summary>查看模板规则</summary><ul id="template-rules" class="rule-list"></ul></details>
+              <a id="template-community" class="text-action" target="_blank" rel="noopener noreferrer" hidden>打开社区原帖<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+              <p id="template-note" class="notice" hidden></p>
+              <div class="fields two dates">
+                <label class="field"><span>开始日期</span><input type="date" name="start"></label>
+                <label class="field"><span>结束日期</span><input type="date" name="end"></label>
+              </div>
+            </div>
+            <div class="form-section">
+              <h3>资金与调仓</h3>
+              <div class="fields two">
+                <label class="field"><span>初始资金（元）</span><input name="capital" type="number" min="0.01" step="any" required value="100000"></label>
+                <label class="field"><span>调仓频率</span><select name="frequency"><option value="weekly">每周</option><option value="monthly">每月</option><option value="daily">每日</option><option value="custom">自定交易日</option></select></label>
+                <label class="field" id="frequency-custom" hidden><span>调仓间隔（交易日）</span><input name="interval" type="number" min="1" step="1" value="5"></label>
+                <label class="field"><span>持有名额</span><input name="slots" type="number" min="1" step="1" required value="4"></label>
+                <label class="field"><span>保留名次</span><input name="keep" type="number" min="0" step="1" required value="8"></label>
+              </div>
+              <label class="check"><input type="checkbox" name="reweight">调仓时重新等权</label>
+            </div>
+            <div id="custom-rules">
+              <div class="form-section">
+                <h3>股票池</h3>
+                <div class="checks"><label class="check"><input type="checkbox" name="boards" value="main" checked>主板</label><label class="check"><input type="checkbox" name="boards" value="gem" checked>创业板</label><label class="check"><input type="checkbox" name="boards" value="star" checked>科创板</label></div>
+                <label class="check"><input type="checkbox" name="exclude_st" checked>剔除 ST 股票</label>
+                <p id="st-notice" class="notice" hidden></p>
+                <label class="field"><span>最短上市交易日数</span><input name="min_age" type="number" min="0" step="1" required value="20"></label>
+              </div>
+              <details class="form-section form-details">
+                <summary><span>筛选条件</span><span id="filter-count" class="small-count"></span></summary>
+                <div id="filter-list" class="rule-inputs"></div>
+                <button type="button" id="add-filter" class="button link-button"><svg class="icon"><use href="#i-plus"/></svg>添加条件</button>
+              </details>
+              <details class="form-section form-details" id="rank-details" open>
+                <summary><span>排序因子</span><span id="rank-count" class="small-count"></span></summary>
+                <div id="rank-list" class="rule-inputs"></div>
+                <button type="button" id="add-rank" class="button link-button"><svg class="icon"><use href="#i-plus"/></svg>添加排序</button>
+              </details>
+            </div>
+            <details class="form-section form-details">
+              <summary>交易费用与基准</summary>
+              <div class="fields two details-fields">
+                <label class="field"><span>佣金费率</span><input name="commission" type="number" min="0" step="any" required value="0.0003"></label>
+                <label class="field"><span>最低佣金（元）</span><input name="min_fee" type="number" min="0" step="any" required value="5"></label>
+                <label class="field"><span>卖出印花税</span><input name="stamp" type="number" min="0" step="any" required value="0.0005"></label>
+                <label class="field"><span>滑点</span><input name="slippage" type="number" min="0" step="any" required value="0.0005"></label>
+              </div>
+              <label class="field"><span>对照基准</span><select name="benchmark" id="benchmark-select"><option value="equal">样本等权</option></select></label>
+            </details>
+          </form>
+          <div class="mobile-run-row"><button type="button" id="run-mobile" class="button primary" disabled><svg class="icon"><use href="#i-play"/></svg><span>运行回测</span></button></div>
+        </aside>
+
+        <div class="results-column">
+          <div id="work-metrics" class="metric-strip" aria-label="本次结果摘要"></div>
+          <section class="panel chart-panel" aria-label="策略净值图">
+            <div class="panel-head chart-head">
+              <div><h2>净值表现</h2><p id="work-chart-meta" class="subtle" aria-live="polite">正在计算合成示例</p></div>
+              <div class="toggle" aria-label="图表类型"><button type="button" data-chart-mode="nav" aria-pressed="true">净值</button><button type="button" data-chart-mode="drawdown" aria-pressed="false">回撤</button></div>
+            </div>
+            <div id="work-chart" class="chart-frame"></div>
+            <div class="chart-foot"><div class="legend"><span><i class="strategy-line"></i>策略</span><span class="benchmark-key"><i></i>基准</span></div><span id="work-chart-range" class="chart-range"></span></div>
+          </section>
+          <div id="workspace-notice" class="notice" role="status" hidden></div>
+          <section class="panel month-panel">
+            <div class="panel-head"><div><h2>月度收益</h2><p class="subtle">按自然月汇总</p></div><button type="button" class="button link-button" data-view="report">完整报告<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+            <div id="work-months" class="heat-wrap"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="data" class="screen" aria-labelledby="data-title" hidden>
+      <header class="page-head"><div><h1 id="data-title">数据中心</h1><p>管理本机行情、CSV 数据集和清洗报告</p></div><button type="button" class="button" data-view="workspace">返回策略<svg class="icon"><use href="#i-arrow"/></svg></button></header>
+      <div class="data-grid">
+        <section class="panel"><div class="panel-head"><h2>本机数据集</h2></div><div id="dataset-list" class="dataset-list"></div></section>
+        <section class="panel"><div class="panel-head dataset-quality-head"><div><h2>数据质量</h2><p id="dataset-quality-name" class="subtle"></p></div><a id="export-cleaned-data" class="button" download hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>导出清洗数据 CSV</a></div><div id="data-quality" class="quality-body"></div></section>
+        <section class="panel"><div class="panel-head"><div><h2>拉取公开行情</h2><p class="subtle">按选定代码从 A-Stock-Data 拉取历史数据</p></div></div>
+          <form id="fetch-form" class="data-form">
+            <label class="field"><span>沪深 A 股代码，最多 20 只</span><input name="codes" placeholder="000001, 600519" required></label>
+            <label class="field compact"><span>交易日数</span><input name="count" type="number" min="120" max="640" value="360" required></label>
+            <label class="check" id="fetch-update-option" hidden><input name="update" type="checkbox">用当前数据集更新</label>
+            <button type="submit" class="button primary"><svg class="icon"><use href="#i-download"/></svg><span>联网拉取</span></button>
+          </form>
+        </section>
+        <section class="panel"><div class="panel-head"><div><h2>导入 CSV</h2><p class="subtle">可导入新数据集，也可为当前数据集补充日频因子</p></div></div>
+          <form id="import-form" class="data-form">
+            <label class="field"><span>数据集名称</span><input name="name" maxlength="80" placeholder="我的数据集"></label>
+            <label class="field"><span>选择 CSV 文件或粘贴内容</span>
+              <span class="csv-picker"><span class="button">选择文件</span><span id="csv-name" aria-live="polite">未选择文件</span>
+                <input name="file" type="file" accept=".csv,text/csv" aria-label="选择 CSV 文件或粘贴内容">
+              </span>
+            </label>
+            <label class="field"><span>CSV 内容</span><textarea name="text" rows="3" placeholder="date,code,open,close,…"></textarea></label>
+            <label class="check" id="import-update-option" hidden><input name="update" type="checkbox">补充到当前数据集</label>
+            <button type="submit" class="button"><svg class="icon"><use href="#i-upload"/></svg><span>导入或补充</span></button>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <section id="library" class="screen" aria-labelledby="library-title" hidden>
+      <header class="page-head">
+        <div><h1 id="library-title">策略库</h1><p id="library-context">正在载入公开策略</p></div>
+      </header>
+      <div class="library-grid">
+        <aside class="panel library-sidebar" aria-label="查找策略">
+          <div class="library-tools">
+            <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="library-search" type="search" aria-label="搜索策略" placeholder="搜索编号、名称或分类"></label>
+            <div id="library-groups" class="library-groups" role="group" aria-label="策略分类"></div>
+          </div>
+          <p id="library-count" class="library-count" role="status"></p>
+          <div id="library-items" class="library-items"></div>
+        </aside>
+        <article id="library-detail" class="panel library-detail" aria-label="策略详情"><p class="empty">正在载入策略规则</p></article>
+      </div>
+    </section>
+
+    <section id="factors" class="screen" aria-labelledby="factors-title" hidden>
+      <header class="page-head"><div><h1 id="factors-title">因子库</h1><p id="factor-context">按当前数据集检查因子可用性</p></div><button type="button" class="button" data-view="workspace">返回策略<svg class="icon"><use href="#i-arrow"/></svg></button></header>
+      <section class="panel">
+        <div class="panel-head factor-tools">
+          <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="factor-search" type="search" aria-label="搜索因子" placeholder="搜索因子名称或字段"></label>
+          <select id="factor-group" aria-label="因子分类"><option value="">全部分类</option></select>
+          <select id="factor-availability" aria-label="因子可用状态"><option value="">全部状态</option><option value="yes">可用</option><option value="no">缺少数据</option></select>
+        </div>
+        <div id="factor-table" class="table-scroll"></div>
+      </section>
+    </section>
+
+    <section id="report" class="screen" aria-labelledby="report-title" hidden>
+      <header class="page-head report-page-head">
+        <div><h1 id="report-title">回测报告</h1><p id="report-context">选择策略并运行回测后查看</p></div>
+        <div class="page-actions">
+          <a id="report-community" class="button" target="_blank" rel="noopener noreferrer" hidden><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>社区原帖</a>
+          <button type="button" class="button" id="copy-report-summary" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制讨论摘要</button>
+          <button type="button" class="button" id="export-report-json" disabled><svg class="icon"><use href="#i-download"/></svg>导出 JSON</button>
+          <button type="button" class="button" id="export-report-csv" disabled><svg class="icon"><use href="#i-download"/></svg>导出曲线 CSV</button>
+          <button type="button" class="button primary" data-view="workspace">策略工作台<svg class="icon"><use href="#i-arrow"/></svg></button>
+        </div>
+      </header>
+      <div class="report-grid">
+        <div id="report-metrics" class="metric-strip" aria-label="回测结果摘要"></div>
+        <section class="panel chart-panel">
+          <div class="panel-head chart-head"><div><h2>净值表现</h2><p id="report-chart-meta" class="subtle"></p></div><div class="toggle" aria-label="图表类型"><button type="button" data-chart-mode="nav" aria-pressed="true">净值</button><button type="button" data-chart-mode="drawdown" aria-pressed="false">回撤</button></div></div>
+          <div id="report-chart" class="chart-frame report-chart"></div>
+          <div class="chart-foot"><div class="legend"><span><i class="strategy-line"></i>策略</span><span class="benchmark-key"><i></i>基准</span></div><span id="report-chart-range" class="chart-range"></span></div>
+        </section>
+        <section class="panel month-panel"><div class="panel-head"><h2>年度与月度收益</h2></div><div id="report-months" class="heat-wrap"></div></section>
+        <section class="panel" id="report-warnings" hidden><div class="panel-head"><h2>回测说明</h2></div><ul id="warning-list" class="warning-list"></ul></section>
+        <section class="panel">
+          <div class="panel-head table-head"><h2>持仓与成交</h2><div class="toggle table-tabs" aria-label="明细类型"><button type="button" data-report-tab="holdings" aria-pressed="true">期末持仓</button><button type="button" data-report-tab="positions" aria-pressed="false">历史持仓</button><button type="button" data-report-tab="trades" aria-pressed="false">成交</button><button type="button" data-report-tab="unfilled" aria-pressed="false">未成交</button></div></div>
+          <div id="report-table" class="table-scroll"></div><div id="report-page" class="pager"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="strategy-dialog" aria-labelledby="strategy-dialog-title">
+    <div class="panel-head"><h2 id="strategy-dialog-title">我的策略</h2><button class="button icon-button" type="button" id="close-strategies" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <p id="strategy-draft-note" class="strategy-dialog-note notice" hidden></p>
+    <form id="save-strategy-form" class="save-form"><label class="field"><span>保存当前配置</span><input name="name" maxlength="80" placeholder="策略名称" required></label><button type="submit" id="save-strategy-action" class="button primary">保存</button></form>
+    <p id="strategy-save-error" class="strategy-dialog-note notice" role="alert" hidden></p>
+    <button type="button" class="button keep-draft" id="keep-strategy-draft" hidden>保留草稿，暂不切换</button>
+    <div id="saved-strategies" class="saved-strategies"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
