@@ -69,7 +69,29 @@ def adjustment_changed(old: Optional[dict], new: dict, field: str) -> bool:
     return not math.isclose(adjusted_old / raw_old, adjusted_new / raw_new, rel_tol=0.003)
 
 
+def _half_unit(value: float) -> float:
+    """Half of the last published decimal place, with two decimals as the coarsest precision."""
+    return 0.5 * 10.0 ** -max(2, -Decimal(str(value)).as_tuple().exponent)
+
+
+def _reference_drift(old: Optional[dict], new: dict) -> Optional[tuple[float, float]]:
+    """Range of the adjustment change since yesterday's close, allowing for rounded adjusted prices."""
+    field = "open" if positive(new.get("adj_open")) is not None else "close"
+    if old is None:
+        return None
+    values = [positive(old.get("adj_close")), positive(old.get("close")),
+              positive(new.get(field)), positive(new.get(f"adj_{field}"))]
+    if None in values:
+        return None
+    adjusted_old, raw_old, raw_new, adjusted_new = values
+    # Each day keeps its own precision: one day may be published with more decimals than the other.
+    error_old, error_new = _half_unit(adjusted_old), _half_unit(adjusted_new)
+    return ((adjusted_old - error_old) / raw_old * raw_new / (adjusted_new + error_new),
+            (adjusted_old + error_old) / raw_old * raw_new / (adjusted_new - error_new))
+
+
 def _limits(day: date, current: dict, previous: Optional[dict]):
+    """Return (lower, upper, sell_floor, buy_ceiling), a refusal reason and whether the range is estimated."""
     flag = current.get("no_price_limit", False)
     lower, upper = current.get("limit_down"), current.get("limit_up")
     if type(flag) is not bool or (flag and (lower is not None or upper is not None)):
@@ -80,12 +102,13 @@ def _limits(day: date, current: dict, previous: Optional[dict]):
         lower, upper = positive(lower), positive(upper)
         if lower is None or upper is None or cents(lower) >= cents(upper):
             return None, "invalid_limits", False
-        return (cents(lower), cents(upper)), "", False
+        return (cents(lower), cents(upper), cents(lower), cents(upper)), "", False
     if current["age"] <= 5:
         return None, "ipo_limit_unverified", False
 
-    preclose = current.get("preclose")
+    preclose, drift = current.get("preclose"), None
     if preclose is None:
+        drift = _reference_drift(previous, current)
         # A closing ratio can veto an estimate when the adjusted open is absent.
         comparison = "open" if positive(current.get("adj_open")) is not None else "close"
         if adjustment_changed(previous, current, comparison):
@@ -103,10 +126,14 @@ def _limits(day: date, current: dict, previous: Optional[dict]):
         band = Decimal("0.05")
     else:
         band = Decimal("0.10")
-    reference = Decimal(str(reference))
-    lower = cents(reference * (1 - band))
-    upper = cents(reference * (1 + band))
-    return (lower, upper), "", True
+    # Without an official reference, a small drift may be a real ex-dividend change. Accept the wider range as
+    # valid prices and treat the tighter side as the limit, so an order is never filled at a possible limit price.
+    references = [Decimal(str(reference))]
+    if drift is not None:
+        references.extend(Decimal(cents(reference * change)) / 100 for change in drift)
+    lowers = [cents(value * (1 - band)) for value in references]
+    uppers = [cents(value * (1 + band)) for value in references]
+    return (min(lowers), max(uppers), max(lowers), min(uppers)), "", True
 
 
 def _quote(day: date, current: Optional[dict], previous: Optional[dict], side: str, slippage: Decimal):
@@ -121,11 +148,13 @@ def _quote(day: date, current: Optional[dict], previous: Optional[dict], side: s
     if reason:
         return None, reason, estimated
     opening = cents(opening)
+    lowest, highest = None, None
     if limits is not None:
-        lower, upper = limits
-        if side == "buy" and opening >= upper:
+        lower, upper, sell_floor, buy_ceiling = limits
+        lowest, highest = (lower, buy_ceiling) if side == "buy" else (sell_floor, upper)
+        if side == "buy" and opening >= buy_ceiling:
             return None, "limit_up", estimated
-        if side == "sell" and opening <= lower:
+        if side == "sell" and opening <= sell_floor:
             return None, "limit_down", estimated
         if not lower <= opening <= upper:
             return None, "open_outside_limits", estimated
@@ -134,7 +163,7 @@ def _quote(day: date, current: Optional[dict], previous: Optional[dict], side: s
         price = int((opening * (1 + slippage)).to_integral_value(rounding=ROUND_CEILING))
     else:
         price = int((opening * (1 - slippage)).to_integral_value(rounding=ROUND_FLOOR))
-    if price <= 0 or (limits is not None and not lower <= price <= upper):
+    if price <= 0 or (limits is not None and not lowest <= price <= highest):
         return None, "slippage_limit", estimated
     return price, "", estimated
 

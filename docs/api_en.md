@@ -1,6 +1,6 @@
 [简体中文](api.md) · **English** · [한국어](api_ko.md)
 
-# Vibe-Quant V1.0 local API
+# Vibe-Quant V1.1 local API
 
 Run commands from the repository root with Python 3.9 or later.
 

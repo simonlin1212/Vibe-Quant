@@ -4,6 +4,7 @@ import math
 import operator
 from bisect import bisect_left, bisect_right
 from datetime import date, timedelta
+from fractions import Fraction
 from statistics import fmean, pstdev
 
 from . import rules
@@ -222,11 +223,14 @@ def _rank(history: History, index: int, pool: list[dict], settings: dict) -> lis
         if all(COMPARISONS[op](values[code][key], threshold) for key, op, threshold in settings["filters"]):
             scores[code] = 0.0
     if scores and settings["ranks"]:
-        scale = max(weight for _, _, weight in settings["ranks"])
-        for key, direction, weight in settings["ranks"]:
+        # Weights and average ranks become integers, so equal totals stay equal and ties fall back to the code.
+        weights = [Fraction(str(weight)) for _, _, weight in settings["ranks"]]
+        unit = math.lcm(*(weight.denominator for weight in weights))
+        scores = dict.fromkeys(scores, 0)
+        for (key, direction, _), weight in zip(settings["ranks"], weights):
             ranks = rules._average_ranks({code: direction * values[code][key] for code in scores})
             for code in scores:
-                scores[code] += (ranks[code] / len(scores)) * (weight / scale)
+                scores[code] += int(ranks[code] * 2) * int(weight * unit)
     return sorted(scores, key=lambda code: (-scores[code], code))
 
 
@@ -374,7 +378,7 @@ def run(dataset: dict, config: dict) -> dict:
         pool = _universe(history, index - 1, settings) if signal is not None or benchmark.key == "equal" else []
         overnight = set(book.positions)
         if signal is not None:
-            if any(not history.symbols[code] for code in previous):
+            if any(row["board"] in settings["boards"] and traded(row) for row in history.stock_rows(index - 1)):
                 ranked = _rank(history, index - 1, pool, settings)
                 target = pick(ranked, list(book.positions), settings["slots"], settings["keep"])
                 book.rebalance(day, signal, target, current, previous)

@@ -1,6 +1,6 @@
 **简体中文** · [English](api_en.md) · [한국어](api_ko.md)
 
-# Vibe-Quant V1.0 本机接口
+# Vibe-Quant V1.1 本机接口
 
 在仓库根目录使用 Python 3.9 或更新版本。
 

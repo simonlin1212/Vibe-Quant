@@ -152,6 +152,27 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(updated["calendar"], first["calendar"] + ["2026-12-11"])
         self.assertEqual(updated["report"]["missing_rows"], 1)
 
+    def test_late_stock_stays_missing_after_csv_patch(self):
+        def daily(symbol, count, *, adjusted=False):
+            bars = self._daily(symbol, count, adjusted=adjusted)
+            return bars[:-1] if symbol == "sz000001" else bars
+
+        with patch.object(history, "datetime") as clock, patch.object(market, "daily", side_effect=daily):
+            clock.now.return_value = datetime(2026, 12, 10, 17)
+            first = history.fetch(["000001", "600001"], 120)
+            self.assertEqual(first["report"]["missing_rows"], 1)
+            patched = history.import_csv("code,date,st\n000001,2026-12-08,true\n", previous=first)
+            self.assertEqual(patched["report"]["missing_rows"], 1)
+            del first["report"]["checked_until"]      # a dataset saved by V1.0
+            self.assertEqual(history.import_csv("code,date,st\n000001,2026-12-08,true\n", previous=first)["report"]["missing_rows"], 1)
+            first["report"]["missing_rows"] = 3       # rows of another stock do not fill the old gaps, the stock's own row does
+            extra = "code,date,open,high,low,close,adj_close,volume\n{},2026-12-10,10,10,10,10,10,1000\n"
+            for code, left in (("300001", 3), ("000001", 2)):
+                self.assertEqual(history.import_csv(extra.format(code), previous=first)["report"]["missing_rows"], left)
+            first["report"]["missing_rows"] = 0       # V1.0 only checked part of the stocks: nothing is invented
+            again = history.import_csv("code,date,st\n000001,2026-12-08,true\n", previous=first)["report"]
+            self.assertEqual((again["missing_rows"], "checked_until" in again), (0, False))
+
 
 class DemoTests(unittest.TestCase):
     def test_demo_is_reproducible_with_multiple_years_and_nonconstant_prices(self):

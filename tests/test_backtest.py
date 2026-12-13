@@ -177,6 +177,67 @@ class BacktestTests(unittest.TestCase):
                 self.assertEqual(result["trades"], [])
                 self.assertEqual(result["unfilled"][0]["reason"], reason)
 
+    def test_small_dividend_without_reference_never_fills_at_the_limit(self):
+        # 10.00 minus a 0.02 dividend: the real reference is 9.98 and the real limit is 10.98.
+        prior = bar(TUESDAY, price=10)
+        base = bar(WEDNESDAY, price=10.98, preclose=None, adj_open=10.98 * 10 / 9.98, adj_close=10.98 * 10 / 9.98)
+        for updates in ({}, {"preclose": 9.98}, {"limit_up": 10.98, "limit_down": 8.98}):
+            with self.subTest(updates=updates):
+                result = backtest.run(dataset([prior, {**base, **updates}]), custom())
+                self.assertEqual(result["trades"], [])
+                self.assertEqual(result["unfilled"][0]["reason"], "limit_up")
+        ordinary = {**base, "open": 10.5, "adj_open": 10.5 * 10 / 9.98}
+        self.assertEqual(backtest.run(dataset([prior, ordinary]), custom())["trades"][0]["price"], 10.5)
+
+    def test_rounded_adjusted_prices_do_not_hide_a_limit_open(self):
+        # The real reference is 9.98 (limit 10.98). Adjusted prices published with two decimals make it look like 9.99.
+        prior = bar(TUESDAY, price=10, adj_open=5.02, adj_close=5.02)
+        row = bar(WEDNESDAY, price=10.98, preclose=None, adj_open=5.52, adj_close=5.52)
+        result = backtest.run(dataset([prior, row]), custom())
+        self.assertEqual((result["trades"], result["unfilled"][0]["reason"]), ([], "limit_up"))
+
+    def test_mixed_decimal_places_keep_the_tighter_limit(self):
+        # One day is published with two decimals, the other with six. The real limits are 72.34 and 24.13.
+        for close, opening, old, new, slippage, reason in ((65.83, 72.34, 17.29, 19.016243, 0, "limit_up"),
+                                                           (22.22, 24.43, 8.049561, 8.85, 0, "limit_up"),
+                                                           (21.96, 24.13, 6.96, 7.650114, 0.0005, "limit_up"),
+                                                           (50.77, 55.64, 24.489799, 26.91, 0.001, "slippage_limit")):
+            with self.subTest(opening=opening):
+                prior = bar(TUESDAY, price=close, adj_open=old, adj_close=old)
+                row = bar(WEDNESDAY, price=opening, preclose=None, adj_open=new, adj_close=new)
+                result = backtest.run(dataset([prior, row]), custom(capital=100_000, slippage=slippage))
+                self.assertEqual((result["trades"], result["unfilled"][0]["reason"]), ([], reason))
+
+    def test_slippage_cannot_cross_the_tighter_estimated_limit(self):
+        # A 0.09 dividend on 49.99: the real reference is 49.90, the real limit 54.89, the naive limit 54.99.
+        prior = bar(TUESDAY, price=49.99)
+        scale = 49.99 / 49.90
+        row = bar(WEDNESDAY, price=54.88, preclose=None, adj_open=54.88 * scale, adj_close=54.88 * scale)
+        result = backtest.run(dataset([prior, row]), custom(slippage=0.0005))
+        self.assertEqual((result["trades"], result["unfilled"][0]["reason"]), ([], "slippage_limit"))
+
+    def test_equal_weighted_ranks_fall_back_to_code_order(self):
+        # The first two stocks share the total 2 x rank + rank = 17. Rounded decimals used to put the second one ahead.
+        first = [7, 5, 1, 2, 3, 4, 6]
+        second = [3, 7, 1, 2, 4, 5, 6]
+        rows = [bar(day, f"60000{i + 1}", custom_signal=a, custom_cost=b) for day in (TUESDAY, WEDNESDAY)
+                for i, (a, b) in enumerate(zip(first, second))]
+        result = backtest.run(dataset(rows), custom(slots=7, keep=7, capital=100_000, ranks=[
+            {"key": "custom_signal", "direction": "desc", "weight": 2}, {"key": "custom_cost", "direction": "desc", "weight": 1}]))
+        bought = [trade["code"] for trade in result["trades"]]
+        self.assertLess(bought.index("600001"), bought.index("600002"))
+
+    def test_rebalance_is_skipped_when_the_selected_boards_have_no_bars(self):
+        growth = "300001"
+        rows = [bar(day, A) for day in (TUESDAY, WEDNESDAY, FRIDAY)]
+        rows += [bar(day, growth, board="gem") for day in (TUESDAY, WEDNESDAY, THURSDAY, FRIDAY)]
+        result = backtest.run(dataset(rows), custom(boards=["main"]))
+        self.assertEqual([trade["side"] for trade in result["trades"]], ["buy"])
+        self.assertIn("信号日缺整个股票池行情，跳过该次调仓。", result["warnings"])
+        halted = bar(THURSDAY, "600002", volume=0)   # a suspended stock's empty record is not market data
+        result = backtest.run(dataset(rows + [halted]), custom(boards=["main"]))
+        self.assertEqual([trade["side"] for trade in result["trades"]], ["buy"])
+
     def test_default_start_uses_prefilled_factors_without_skipping_later_gaps(self):
         beginning = date(2024, 1, 2)
         days = [beginning + timedelta(days=i) for i in range(140)]

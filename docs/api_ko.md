@@ -1,6 +1,6 @@
 [简体中文](api.md) · [English](api_en.md) · **한국어**
 
-# Vibe-Quant V1.0 로컬 API
+# Vibe-Quant V1.1 로컬 API
 
 저장소 최상위 폴더에서 Python 3.9 이상으로 명령을 실행하세요.
 

@@ -244,7 +244,31 @@ def _dataset_calendar(rows, cutoff, previous=None, market_days=()):
     return sorted(days)
 
 
-def _report(rows, *, calendar=(), requested=(), duplicates=0, reordered=False, added=0, updated=0, warnings=()):
+def _checked_until(previous, codes=(), day=None):
+    """Last market date each stock was checked against by a public fetch."""
+    saved = previous.get("report", {}).get("checked_until") if previous is not None else None
+    checked = dict(saved) if isinstance(saved, dict) else {}
+    checked.update(dict.fromkeys(codes, day))
+    return checked
+
+
+def _known_gaps(previous, added):
+    """Gaps already reported by a dataset saved before checked_until existed, less the rows that filled one of them."""
+    report = previous.get("report", {}) if previous is not None else {}
+    count = report.get("missing_rows")
+    if type(count) is not int or report.get("checked_until"):
+        return 0
+    first, sessions = {}, set(previous.get("calendar") or ()).union(row["date"] for row in previous["rows"])
+    for row in previous["rows"]:
+        first[row["code"]] = min(row["date"], first.get(row["code"], row["date"]))
+    # Only a known stock's row on a session it was already checked against can fill a gap: new stocks, earlier
+    # history and later sessions were never part of the old count.
+    filled = sum(1 for day, code in added if code in first and day > first[code] and day in sessions)
+    return max(0, count - filled)
+
+
+def _report(rows, *, calendar=(), checked=None, known_gaps=0, duplicates=0, reordered=False, added=0, updated=0,
+            warnings=()):
     by_code = defaultdict(list)
     observed_fields = Counter()
     for row in rows:
@@ -254,8 +278,9 @@ def _report(rows, *, calendar=(), requested=(), duplicates=0, reordered=False, a
     sessions = sorted(observed_days.union(calendar))
     gaps = 0
     for code, days in by_code.items():
-        stop = max(days[-1], calendar[-1]) if calendar and code in requested else days[-1]
+        stop = max(days[-1], (checked or {}).get(code, days[-1]))
         gaps += bisect_right(sessions, stop) - bisect_left(sessions, days[0]) - len(days)
+    gaps = max(gaps, known_gaps)
     missing = {field: len(rows) - observed_fields[field] for field in sorted(observed_fields.keys() | {"st", "amount"})
                if observed_fields[field] < len(rows)}
     messages = list(warnings)
@@ -282,16 +307,20 @@ def import_csv(text: str, name: str = "CSV 导入", previous=None) -> dict:
     records = _previous(previous, cutoff)
     patches, duplicates, reordered = _read_csv(text)
     source = previous["source"] if previous is not None else "import"
-    added = updated = 0
+    added, updated = [], 0
     for key, incoming in patches.items():
         if key in records:
             updated += _merge_values(records[key], incoming)
         else:
             records[key] = incoming
-            added += 1
+            added.append(key)
     rows = _clean_rows([records[key] for key in sorted(records)], source)
     calendar = _dataset_calendar(rows, cutoff, previous)
-    report = _report(rows, calendar=calendar, duplicates=duplicates, reordered=reordered, added=added, updated=updated)
+    checked = _checked_until(previous)
+    report = _report(rows, calendar=calendar, checked=checked, known_gaps=_known_gaps(previous, added),
+                     duplicates=duplicates, reordered=reordered, added=len(added), updated=updated)
+    if checked:
+        report["checked_until"] = checked
     if previous is not None:
         for field in ("adjustment", "market_end_date"):
             if field in previous.get("report", {}):
@@ -405,9 +434,9 @@ def fetch(codes: list[str], count: int = 360, previous=None) -> dict:
 
     rows = _clean_rows([records[key] for key in sorted(records)], "astock")
     calendar = _dataset_calendar(rows, cutoff, previous, sessions)
-    report = _report(rows, calendar=calendar, requested=set(codes), added=added, updated=updated,
-                     warnings=warnings)
-    report.update(adjustment="tencent_hfq", market_end_date=sessions[-1].isoformat())
+    checked = _checked_until(previous, codes, calendar[-1])
+    report = _report(rows, calendar=calendar, checked=checked, added=added, updated=updated, warnings=warnings)
+    report.update(adjustment="tencent_hfq", market_end_date=sessions[-1].isoformat(), checked_until=checked)
     if previous is not None and previous.get("report", {}).get("imported_fields"):
         report["imported_fields"] = previous["report"]["imported_fields"]
     return {"id": previous["id"] if previous is not None else _stable_id("astock", sorted(codes)),

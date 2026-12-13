@@ -8,7 +8,7 @@ The demo spans 780 simulated weekdays from 2020-01-02 through 2022-12-28 for 30 
 
 `history.fetch(codes, count=360, previous=None)` accepts 1–20 Shanghai or Shenzhen A-shares and a window of 120–640 daily bars. Tencent supplies raw prices, adjusted prices on the original price basis and volume. Check market dates against SSE Composite bars and use the Shenzhen exchange calendar if the feed appears stale. Include today's bar from 15:31 Beijing time. The report shows actual coverage and gaps for recent listings, suspensions and incomplete feeds. [A-Stock-Data 3.10.5, §1.2 and §12.4](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md)
 
-Keep both unadjusted and adjusted open, high, low and close. Rolling indicators such as moving-average deviation use adjusted prices. Executions and valuations use raw prices. V1.0 does not automatically account for cash dividends, bonus shares or capitalization issues. Results across ex-dates can differ from total returns. See [backtest conventions](backtest_en.md).
+Keep both unadjusted and adjusted open, high, low and close. Rolling indicators such as moving-average deviation use adjusted prices. Executions and valuations use raw prices. V1.1 does not automatically account for cash dividends, bonus shares or capitalization issues. Results across ex-dates can differ from total returns. See [backtest conventions](backtest_en.md).
 
 Updates compare raw prices, adjusted prices and volume day by day in the overlap. Without overlap or if the source revised earlier data, merging stops and the original is kept. Passing `previous` preserves user factors and other tickers. The workbench saves a new ID so the old run can be reproduced.
 

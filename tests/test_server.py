@@ -114,7 +114,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.httpd.server_address[0], "127.0.0.1")
         status, state = self.request("GET", "/api/state?dataset=demo")
         self.assertEqual(status, 200)
-        self.assertEqual((state["name"], state["version"]), ("vibe-quant", "V1.0"))
+        self.assertEqual((state["name"], state["version"]), ("vibe-quant", "V1.1"))
         self.assertEqual(state["active"], state["datasets"][0])
         self.assertEqual(state["active"]["start"], "2025-01-06")
         self.assertEqual(state["active"]["codes"], ["990001"])
