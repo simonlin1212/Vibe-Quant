@@ -13,12 +13,26 @@
 </p>
 <p align="center">
   <a href="https://www.vibe-quant.com/"><b>Website</b></a> · <a href="https://www.vibe-quant.com/community/"><b>Community</b></a><br>
-  <a href="#quick-start">Quick start</a> · <a href="#ai-agents">AI agents</a> · <a href="#experiments">Experiments</a> · <a href="#historical-data">Historical data</a> · <a href="#discuss-results">Discuss results</a> · <a href="#contributing">Contributing</a> · <a href="CHANGELOG.md">Changelog</a>
+  <a href="#features">Features</a> · <a href="#quick-start">Quick start</a> · <a href="#ai-agents">AI agents</a> · <a href="#experiments">Experiments</a> · <a href="#historical-data">Historical data</a> · <a href="#discuss-results">Discuss results</a> · <a href="#contributing">Contributing</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 ---
 
-**A portfolio has 4 slots. Why does the stock ranked 5th stay while the one ranked 4th gets left out?** Run VQ01 twice, once with an empty portfolio and once with an existing holding. Inspect the trades in your browser or have your AI agent reproduce them with the same rules.
+## Features
+
+**Vibe-Quant lets your AI agent backtest Chinese A-share strategies on your computer.** Open the repository in Codex, Claude Code or WorkBuddy and describe your stock selection idea in plain language. Your agent can turn it into rules, run a backtest and explain the results. You can also adjust settings and explore the charts in your browser without writing code.
+
+| Page | What you can do |
+|---|---|
+| **Data** | Fetch public daily prices for A-shares or import your own CSV, update prices and review the data cleaning report. |
+| **Strategies** | Browse [41 public strategies across 7 categories](strategies/README.md), including small caps and low-volatility dividend stocks. Inspect the rules, run a backtest or copy a task for your agent. |
+| **Factors** | Explore **65 built-in factors**. Check each formula, how many trading days it needs and which factors your data supports. |
+| **Builder** | Choose a stock universe, combine filters and set factor weights, portfolio size, rebalancing frequency and trading costs. |
+| **Report** | Compare the equity curve with a benchmark and review maximum drawdown and monthly returns. Inspect holdings, trades and reasons for unfilled orders. |
+
+**Try a backtest with this prompt**
+
+> Use the built-in synthetic data to backtest the low-volatility dividend strategy (VQ03) offline. Change only the rebalancing frequency. Compare monthly and weekly rebalancing in a single table showing total return, maximum drawdown, trade count and total fees.
 
 ![The local Vibe-Quant workbench showing an equity curve, drawdown and monthly returns on synthetic data](assets/workbench_en.png)
 
@@ -105,7 +119,7 @@ Weekly rebalancing cost an extra **CNY 112.01** in this run. A scheduled review 
 
 ## Historical data
 
-Use **Data** to fetch public daily bars, import CSV files, update a dataset and review the cleaning report. **Factors** lists 65 built-in numerical factors, their formulas, warm-up periods and data coverage. In **Builder**, set filters, ranking weights, position limits, rebalancing frequency and trading costs.
+You can run every strategy offline with the built-in synthetic data. Before using historical market data, check the stock universe, date range and required fields against the strategy card, then review the cleaning report on the **Data** page.
 
 | Source | What you can do | What to check |
 |---|---|---|
