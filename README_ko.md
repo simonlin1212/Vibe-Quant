@@ -16,7 +16,9 @@
   <a href="#주요-기능">주요 기능</a> · <a href="#빠른-시작">빠른 시작</a> · <a href="#ai-에이전트">AI 에이전트</a> · <a href="#전략-실험">전략 실험</a> · <a href="#과거-데이터">과거 데이터</a> · <a href="#결과-공유">결과 공유</a> · <a href="#개발-참여">개발 참여</a> · <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
----
+<p align="center">
+  <a href="https://www.vibe-quant.com/"><img src="assets/home.gif" width="100%" alt="Vibe-Quant 공식 사이트에서 빨간색과 초록색 캔들이 3D 지구를 도는 애니메이션 보기"></a>
+</p>
 
 ## 주요 기능
 
@@ -145,8 +147,6 @@ python3 -m vibe_quant data export --dataset DATASET_ID --out cleaned.csv
 같은 결과를 다시 계산하려면 원본 데이터와 **설정 내보내기**로 저장한 JSON을 함께 보관하세요. 설정 파일에는 로컬 데이터 세트의 ID가 들어 있으며 시세 자체는 포함되지 않습니다. CSV로 개별 행을 검토할 수 있지만 전체 거래일 달력이 보존되지 않을 수 있습니다. [항목별 정의와 단위](docs/factors_ko.md) · [명령줄과 로컬 API](docs/api_ko.md)
 
 ## 결과 공유
-
-[![시세를 표현한 지구본 이미지를 클릭하면 Vibe-Quant 공식 사이트로 이동합니다](assets/home.gif)](https://www.vibe-quant.com/)
 
 **백테스트 보고서**에서 **토론용 요약 복사**를 누릅니다. 내용을 확인한 뒤 **커뮤니티 원문**을 여세요. VQ03이라면 “리밸런싱 여부를 52번 판단했는데 체결은 36건이었습니다. 보유 종목을 그대로 유지한 날은 언제인가요?”라고 질문할 수 있습니다. 실험 기간과 변경한 설정 한 가지, 차이를 확인한 날짜를 함께 적으세요.
 

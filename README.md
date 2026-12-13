@@ -16,7 +16,9 @@
   <a href="#功能一览">功能一览</a> · <a href="#快速开始">快速开始</a> · <a href="#ai-agent">AI Agent</a> · <a href="#策略实验">策略实验</a> · <a href="#历史数据">历史数据</a> · <a href="#社区复盘">社区复盘</a> · <a href="#参与开发">参与开发</a> · <a href="CHANGELOG.md">更新日志</a>
 </p>
 
----
+<p align="center">
+  <a href="https://www.vibe-quant.com/"><img src="assets/home.gif" width="100%" alt="点击查看 Vibe-Quant 官网动画，红绿 K 线环绕 3D 星球"></a>
+</p>
 
 ## 功能一览
 
@@ -145,8 +147,6 @@ python3 -m vibe_quant data export --dataset DATASET_ID --out cleaned.csv
 复算时保留原数据集和「导出配置」生成的 JSON。配置内含本机数据集编号，不含行情。CSV 可用于检查明细，未必保留完整交易日历。[字段与单位](docs/factors.md) · [命令行和本机接口](docs/api.md)
 
 ## 社区复盘
-
-[![点击模拟行情星球打开 Vibe-Quant 官网](assets/home.gif)](https://www.vibe-quant.com/)
 
 在「回测报告」点击「复制讨论摘要」，核对后打开「社区原帖」。例如，复盘 VQ03 时可以问「周调仓有 52 次机会，只成交了 36 笔。哪些调仓日沿用了原持仓？」 附上区间、唯一改动和观察日期，其他人就能跟着检查。
 

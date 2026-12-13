@@ -16,7 +16,9 @@
   <a href="#features">Features</a> · <a href="#quick-start">Quick start</a> · <a href="#ai-agents">AI agents</a> · <a href="#experiments">Experiments</a> · <a href="#historical-data">Historical data</a> · <a href="#discuss-results">Discuss results</a> · <a href="#contributing">Contributing</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
----
+<p align="center">
+  <a href="https://www.vibe-quant.com/"><img src="assets/home.gif" width="100%" alt="Visit Vibe-Quant to see red and green candlesticks orbit a 3D globe"></a>
+</p>
 
 ## Features
 
@@ -145,8 +147,6 @@ python3 -m vibe_quant data export --dataset DATASET_ID --out cleaned.csv
 For an exact replay, keep the original dataset and the JSON from **Export settings**. The file contains the local dataset ID and excludes the price history. The CSV lets you inspect individual rows but may omit part of the trading calendar. [Fields and units](docs/factors_en.md) · [CLI and local API](docs/api_en.md)
 
 ## Discuss results
-
-[![Open the Vibe-Quant website from this animated market globe](assets/home.gif)](https://www.vibe-quant.com/)
 
 In **Report**, click **Copy summary**. Review the text and open **Discussion**. For VQ03 you could ask, “With 52 scheduled reviews and 36 trades, which review dates left the portfolio unchanged?” Include the test period, the one setting you changed and the date of your observation.
 
