@@ -130,6 +130,11 @@ class FetchTests(unittest.TestCase):
             amounts.assert_not_called()
 
 
+def daily_entry(day=DAY, amount="1.00"):
+    """One Tencent row: date, open, close, high, low, volume, {}, turnover %, traded value in CNY 10,000, blank."""
+    return [day.isoformat(), 1, 1, 1, 1, 1, {}, "0.50", amount, ""]
+
+
 class ProtocolTests(unittest.TestCase):
     def test_quote_field_identity_and_volume_units(self):
         symbol = "sh688017"
@@ -141,14 +146,14 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(market.shares("123", "sz000001"), 12300)
 
     def test_explicit_empty_adjusted_data_is_not_replaced(self):
-        payload = {"code": 0, "data": {"sh688017": {"day": [[DAY.isoformat(), 1, 1, 1, 1, 1]], "qfqday": []}}}
+        payload = {"code": 0, "data": {"sh688017": {"day": [daily_entry()], "qfqday": []}}}
         with patch.object(market, "_get", return_value=json.dumps(payload).encode()) as transport:
             with self.assertRaisesRegex(RuntimeError, "前复权"):
                 market.daily("sh688017", 1, adjusted=True)
         transport.assert_called_once()
 
     def test_daily_service_failure_uses_backup_and_cools_failed_endpoint(self):
-        data = {"code": 0, "data": {"sh688017": {"day": [[DAY.isoformat(), 1, 1, 1, 1, 1]]}}}
+        data = {"code": 0, "data": {"sh688017": {"day": [daily_entry()]}}}
         payload = json.dumps(data).encode()
         unavailable = HTTPError(market._DAILY_ENDPOINTS[0], 501, "unavailable", {}, None)
         with patch.dict(market._daily_unavailable_until, clear=True), patch.object(market, "monotonic", return_value=1), \
@@ -159,18 +164,35 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual([request.host for request in requests],
                          ["web.ifzq.gtimg.cn", "ifzq.gtimg.cn", "ifzq.gtimg.cn"])
         self.assertEqual(requests[0].selector, requests[1].selector)
+        # The retired fqkline path mixes cached history with the live quote and corrupts the newest adjusted bar.
+        self.assertTrue(all(endpoint.endswith("/appstock/app/newfqkline/get") for endpoint in market._DAILY_ENDPOINTS))
 
-    def test_daily_both_unavailable_stops_and_reports_failure(self):
+    def test_daily_reads_traded_value_in_yuan_and_rejects_rows_without_it(self):
+        for symbol, adjustment, key in (("sz300750", "hfq", "hfqday"), ("sh688017", False, "day")):
+            data = {"code": 0, "data": {symbol: {key: [daily_entry(amount="762737.92")]}}}
+            with self.subTest(symbol=symbol), patch.object(market, "_get", return_value=json.dumps(data).encode()):
+                self.assertEqual(market.daily(symbol, 1, adjusted=adjustment)[0].amount, 7_627_379_200)
+        for blank in ("--", "", None):
+            data = {"code": 0, "data": {"sh000001": {"day": [daily_entry(amount=blank)]}}}
+            with self.subTest(blank=blank), patch.object(market, "_get", return_value=json.dumps(data).encode()):
+                self.assertIsNone(market.daily("sh000001", 1)[0].amount)
+        for bad, message in ((daily_entry()[:6], "格式异常"), (daily_entry(amount="nan"), "日线成交额"), (daily_entry(amount="缺"), "日线成交额")):
+            data = {"code": 0, "data": {"sh688017": {"day": [bad]}}}
+            with self.subTest(bad=bad), patch.object(market, "_get", return_value=json.dumps(data).encode()), \
+                    self.assertRaisesRegex(RuntimeError, message):
+                market.daily("sh688017", 1)
+
+    def test_daily_all_unavailable_stops_and_reports_failure(self):
         timeout = URLError(TimeoutError("fixture timeout"))
         gateway = HTTPError(market._DAILY_ENDPOINTS[1], 502, "unavailable", {}, None)
         with patch.dict(market._daily_unavailable_until, clear=True), patch.object(market, "monotonic", return_value=1), \
-                patch.object(market, "urlopen", side_effect=[timeout, gateway]) as urlopen:
-            with self.assertRaisesRegex(RuntimeError, "fixture timeout.*HTTP 502"):
+                patch.object(market, "urlopen", side_effect=[timeout, gateway, timeout]) as urlopen:
+            with self.assertRaisesRegex(RuntimeError, "fixture timeout.*HTTP 502.*fixture timeout"):
                 market.daily("sh688017", 1)
-            self.assertEqual(urlopen.call_count, 2)
+            self.assertEqual(urlopen.call_count, 3)
             with self.assertRaisesRegex(RuntimeError, "暂不可用"):
                 market.daily("sh688017", 1)
-            self.assertEqual(urlopen.call_count, 2)
+            self.assertEqual(urlopen.call_count, 3)
 
     def test_daily_access_denials_and_rate_limits_do_not_use_backup(self):
         with patch.dict(market._daily_unavailable_until, clear=True):

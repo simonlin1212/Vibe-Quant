@@ -11,7 +11,7 @@ python3 -m vibe_quant fetch 1 --codes 688017,300750,000001 > local/research.json
 python3 -m vibe_quant run 1 --input local/research.json
 ```
 
-Python 3.9 起可运行，Windows 可用 `py -3`，保存 JSON 时选择 UTF-8。`run` 读 UTF-8 JSON 格式的单日数据行数组，也接受包含 `rows` 数组的 JSON 对象。`fetch` 使用下方 3.10.5 版的公开数据协议，参考文档的 SHA-256 为 `24a445b990cf7aea46399c5f0b0a54c1fbfb157417fe39de3d2249a2b7408d12`。 [A-Stock-Data 3.10.5](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md)
+Python 3.9 起可运行，Windows 可用 `py -3`，保存 JSON 时选择 UTF-8。`run` 读 UTF-8 JSON 格式的单日数据行数组，也接受包含 `rows` 数组的 JSON 对象。`fetch` 使用下方 3.11.1 版的公开数据协议，参考文档的 SHA-256 为 `db19fdfbdff706fc3bd364ed72bfe03c61d4499bef2df3d0e9f718d9c3eb2d05`。 [A-Stock-Data 3.11.1](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md)
 
 ## 可直接取得的字段
 
@@ -35,13 +35,13 @@ Python 3.9 起可运行，Windows 可用 `py -3`，保存 JSON 时选择 UTF-8�
 
 `fetch` 先查板块、ST 状态和上市交易日数，合格股再按策略取成交额与其他因子。被排除的股票保留在输入记录里，所以股票篮子大小和实际入池数量可能不同。
 
-腾讯日线遇连接或服务故障时会尝试同一服务的备用公开入口，故障入口在当前进程内暂停 120 秒。限流、访问拒绝或数据校验失败会直接报错。
+腾讯日线有三个公开入口，遇连接或服务故障时依次换下一个，故障入口在当前进程内暂停 120 秒。限流、访问拒绝或数据校验失败会直接报错。
 
 直接取数遇到停牌、收盘快照滞后、窗口内无成交或字段缺失会报错。腾讯使用等差前复权，高分红股票较早的复权价可能非正，程序会停止该次计算。遇到这种情况可按 §1.6 用新浪比例因子和未复权日线计算所需指标，并记录采用的复权口径。
 
 ## 由你和你的 Agent 补齐的字段
 
-先用 `show` 确认缺哪些字段，再和你的 Agent 按两份文档核对来源、单位和公式，生成 `local/research.json`。核对每只股票、交易日、报告可见日、分母及窗口后，用 `run` 筛选。缺项时保留缺数原因并停止本次筛选。 [A-Stock-Data 3.10.5](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md) · [字段口径](factors.md)
+先用 `show` 确认缺哪些字段，再和你的 Agent 按两份文档核对来源、单位和公式，生成 `local/research.json`。核对每只股票、交易日、报告可见日、分母及窗口后，用 `run` 筛选。缺项时保留缺数原因并停止本次筛选。 [A-Stock-Data 3.11.1](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md) · [字段口径](factors.md)
 
 | 缺失字段 | 可核对的公开入口 |
 |---|---|

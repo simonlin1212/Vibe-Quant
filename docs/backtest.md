@@ -1,6 +1,6 @@
 **简体中文** · [English](backtest_en.md) · [한국어](backtest_ko.md)
 
-# Vibe-Quant V1.1 日频历史回测
+# Vibe-Quant V1.2 日频历史回测
 
 ```python
 from vibe_quant import backtest, history

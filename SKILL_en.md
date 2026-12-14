@@ -2,7 +2,7 @@
 
 > [Vibe-Quant website](https://www.vibe-quant.com/) · Simon 林 · X [@linsizhen](https://x.com/linsizhen) · [simonlin0423@gmail.com](mailto:simonlin0423@gmail.com)
 
-# Vibe-Quant V1.1
+# Vibe-Quant V1.2
 
 Locate the project root containing `vibe_quant/catalog.json`. If only this guide is installed, ask the user to open the downloaded Vibe-Quant folder. Run all commands there.
 

@@ -2,7 +2,7 @@
 <h1 align="center">Vibe-Quant</h1>
 <p align="center">
   <b>下载 Vibe-Quant，让你的 AI Agent 成为你的量化研究员。</b><br>
-  V1.1 · A 股研究 · 离线演示 · 数据清洗 · 多因子选股 · 日频回测 · 社区复盘
+  V1.2 · A 股研究 · 离线演示 · 数据清洗 · 多因子选股 · 日频回测 · 社区复盘
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="仅限个人非商业使用"></a>

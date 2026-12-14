@@ -1,6 +1,6 @@
 [简体中文](AGENTS.md) · [English](AGENTS_en.md) · **한국어**
 
-# Vibe-Quant V1.1 리서치 에이전트
+# Vibe-Quant V1.2 리서치 에이전트
 
 저장소 최상위 폴더에서 Python 3.9 이상으로 명령을 실행하세요. Windows에서는 `python3` 대신 `py -3`를 사용할 수 있습니다. Vibe-Quant에는 API 키나 추가 패키지가 필요하지 않습니다. 사용자의 언어로 답하고 명령어, 필드명, 종목 코드는 원문 그대로 유지하세요.
 

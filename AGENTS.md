@@ -2,7 +2,7 @@
 
 按用户的语言选择上方版本，只读当前任务需要的技能。For English requests, follow AGENTS_en.md and its linked skill. 한국어 요청은 AGENTS_ko.md와 해당 한국어 스킬을 따르세요.
 
-# Vibe-Quant V1.1 研究助手
+# Vibe-Quant V1.2 研究助手
 
 在仓库根目录执行命令，使用 Python 3.9 或更高版本。Windows 可将 `python3` 换成 `py -3`。无需 API Key 或额外安装依赖。
 

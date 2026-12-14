@@ -11,7 +11,7 @@ python3 -m vibe_quant fetch 1 --codes 688017,300750,000001 > local/research.json
 python3 -m vibe_quant run 1 --input local/research.json
 ```
 
-Use Python 3.9 or later, or `py -3` on Windows. Save JSON in UTF-8. `run` accepts a UTF-8 JSON array of one day's rows or an object containing a `rows` array. `fetch` uses the public protocol in [A-Stock-Data 3.10.5](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md). Reference SHA-256 is `24a445b990cf7aea46399c5f0b0a54c1fbfb157417fe39de3d2249a2b7408d12`.
+Use Python 3.9 or later, or `py -3` on Windows. Save JSON in UTF-8. `run` accepts a UTF-8 JSON array of one day's rows or an object containing a `rows` array. `fetch` uses the public protocol in [A-Stock-Data 3.11.1](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md). Reference SHA-256 is `db19fdfbdff706fc3bd364ed72bfe03c61d4499bef2df3d0e9f718d9c3eb2d05`.
 
 ## Directly available fields
 
@@ -35,13 +35,13 @@ For `amount20` the program reads 20 public archives, typically 40–60 MB total,
 
 `fetch` checks board, ST and age first. Only qualifying stocks need traded value and other strategy inputs. Excluded tickers stay in the input, so the submitted list and eligible universe can differ in size.
 
-On connection or service failure, Tencent daily bars use a backup public endpoint of the same service. The failed endpoint pauses for 120 seconds in the current process. Rate limits, access refusal and failed validation return errors directly.
+Tencent daily bars have three public endpoints of the same service, tried in turn on connection or service failure. The failed endpoint pauses for 120 seconds in the current process. Rate limits, access refusal and failed validation return errors directly.
 
 Direct retrieval reports an error for suspensions, stale closing snapshots, windows with no trades or missing fields. Tencent's additive adjustments can make older prices nonpositive for high-dividend stocks. Calculation then stops. Where needed, follow §1.6 to recompute with Sina's proportional factors and unadjusted bars. Document the adjustment used.
 
 ## Inputs to complete with your agent
 
-Use `show` to find missing fields. Verify sources, units and formulas against [A-Stock-Data 3.10.5](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md) and the [field definitions](factors_en.md) before preparing `local/research.json`. Check each ticker, session, disclosure availability date, denominator and window, then screen with `run`. If inputs are still missing, record the reason and stop.
+Use `show` to find missing fields. Verify sources, units and formulas against [A-Stock-Data 3.11.1](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md) and the [field definitions](factors_en.md) before preparing `local/research.json`. Check each ticker, session, disclosure availability date, denominator and window, then screen with `run`. If inputs are still missing, record the reason and stop.
 
 | Missing fields | Public reference |
 | --- | --- |

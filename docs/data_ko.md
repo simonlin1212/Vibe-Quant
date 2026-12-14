@@ -11,7 +11,7 @@ python3 -m vibe_quant fetch 1 --codes 688017,300750,000001 > local/research.json
 python3 -m vibe_quant run 1 --input local/research.json
 ```
 
-Python 3.9 이상을 사용하세요. Windows에서는 `py -3`를 사용할 수 있습니다. JSON은 UTF-8로 저장하세요. `run`은 하루치 행을 담은 UTF-8 JSON 배열이나 `rows` 배열이 든 객체를 읽습니다. `fetch`는 [A-Stock-Data 3.10.5](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md)의 공개 데이터 규격을 따릅니다. 참조 문서의 SHA-256은 `24a445b990cf7aea46399c5f0b0a54c1fbfb157417fe39de3d2249a2b7408d12`입니다.
+Python 3.9 이상을 사용하세요. Windows에서는 `py -3`를 사용할 수 있습니다. JSON은 UTF-8로 저장하세요. `run`은 하루치 행을 담은 UTF-8 JSON 배열이나 `rows` 배열이 든 객체를 읽습니다. `fetch`는 [A-Stock-Data 3.11.1](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md)의 공개 데이터 규격을 따릅니다. 참조 문서의 SHA-256은 `db19fdfbdff706fc3bd364ed72bfe03c61d4499bef2df3d0e9f718d9c3eb2d05`입니다.
 
 ## 직접 조회 가능한 필드
 
@@ -35,13 +35,13 @@ Python 3.9 이상을 사용하세요. Windows에서는 `py -3`를 사용할 수 
 
 `fetch`는 시장, ST 지정 여부와 상장 거래일 수부터 확인합니다. 통과 종목에만 전략별 거래대금과 다른 팩터를 조회합니다. 제외된 종목도 입력에 남으므로 요청한 종목 수와 실제 편입 수는 다를 수 있습니다.
 
-Tencent 일봉 조회 중 연결 또는 서비스 장애가 발생하면 같은 서비스의 다른 공개 경로를 시도합니다. 실패한 경로는 현재 프로세스에서 120초 동안 사용하지 않습니다. 요청 한도 초과, 접근 거부와 검증 실패는 즉시 오류로 처리됩니다.
+Tencent 일봉 조회 중 연결 또는 서비스 장애가 발생하면 같은 서비스의 공개 경로 3개를 차례로 시도합니다. 실패한 경로는 현재 프로세스에서 120초 동안 사용하지 않습니다. 요청 한도 초과, 접근 거부와 검증 실패는 즉시 오류로 처리됩니다.
 
 거래정지, 종가 시세 지연, 구간 내 무거래 또는 필드 누락은 직접 조회 시 오류가 됩니다. Tencent는 가격 차액을 반영해 과거 가격을 조정하므로 고배당주는 오래된 수정주가가 0 이하가 될 수 있습니다. 이 경우 계산을 중단합니다. 필요한 경우 §1.6에 따라 Sina의 비례 조정계수와 미수정 일봉으로 지표를 다시 계산하고 조정 방식을 기록하세요.
 
 ## 에이전트와 함께 보완할 항목
 
-`show`로 누락 항목을 찾으세요. [A-Stock-Data 3.10.5](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md)와 [필드 정의](factors_ko.md)에서 출처, 단위와 공식을 확인하고 `local/research.json`을 만드세요. 각 종목, 거래일, 공시 확인 가능일, 분모와 계산 구간을 점검한 후 `run`으로 선별하세요. 여전히 빠진 항목이 있으면 이유를 기록하고 중단하세요.
+`show`로 누락 항목을 찾으세요. [A-Stock-Data 3.11.1](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md)와 [필드 정의](factors_ko.md)에서 출처, 단위와 공식을 확인하고 `local/research.json`을 만드세요. 각 종목, 거래일, 공시 확인 가능일, 분모와 계산 구간을 점검한 후 `run`으로 선별하세요. 여전히 빠진 항목이 있으면 이유를 기록하고 중단하세요.
 
 | 누락 필드 | 공개 자료 확인 경로 |
 | --- | --- |

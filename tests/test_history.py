@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
@@ -78,6 +79,7 @@ class FetchTests(unittest.TestCase):
         self.end = 130
         self.revision = 0.0
         self.extra_adj_day = False
+        self.decimals = 3
 
     def _daily(self, symbol, count, *, adjusted=False):
         sequence = self.calendar[:self.end]
@@ -89,7 +91,8 @@ class FetchTests(unittest.TestCase):
             close = (8 + self.calendar.index(day) / 20) * scale
             if day == self.calendar[-3] and adjusted == "hfq":
                 close += self.revision
-            rows.append(market.Bar(day, close, close + 1, close - 1, 2000, close + 0.25))
+            prices = (round(value, self.decimals) for value in (close, close + 1, close - 1))
+            rows.append(market.Bar(day, *prices, 2000, round(close + 0.25, self.decimals), 24_600.0))
         return rows
 
     def test_fetch_merges_daily_updates_and_rejects_adjustment_revisions(self):
@@ -109,11 +112,49 @@ class FetchTests(unittest.TestCase):
             self.assertEqual(latest["age"], 121)
             self.assertAlmostEqual(latest["adj_close"] / latest["close"], 1.5)
             self.assertIsNone(latest["st"])
-            self.assertIsNone(latest["amount"])
+            self.assertEqual(latest["amount"], 24_600)
             self.revision = 0.01
             with self.assertRaisesRegex(ValueError, "复权口径"):
                 history.fetch(["000001"], 120, previous=second)
         self.assertEqual(first["report"]["end_date"], "2026-12-10")
+
+    def test_update_of_older_dataset_keeps_three_decimal_prices_and_supplied_amounts(self):
+        """V1.1 and earlier saved three-decimal adjusted prices without traded value. Updating must not call that a conflict."""
+        with patch.object(history, "datetime") as clock, patch.object(market, "daily", side_effect=self._daily):
+            clock.now.return_value = datetime(2026, 12, 10, 17)
+            older = history.fetch(["000001"], 120)
+            for row in older["rows"]:
+                row["amount"] = None
+            older["rows"][-1]["amount"] = 24_567.0
+            self.assertTrue(any(round(row["adj_close"], 2) != row["adj_close"] for row in older["rows"]))
+            self.end, self.decimals = 131, 2
+            clock.now.return_value = datetime(2026, 12, 11, 17)
+            updated = history.fetch(["000001"], 120, previous=older)
+            self.assertEqual([row["adj_close"] for row in updated["rows"][:-1]], [row["adj_close"] for row in older["rows"]])
+            self.assertEqual([row["amount"] for row in updated["rows"][-3:]], [24_600, 24_567, 24_600])
+            self.assertEqual(updated["report"]["added_rows"], 1)
+            self.revision = 0.01
+            with self.assertRaisesRegex(ValueError, "复权口径"):
+                history.fetch(["000001"], 120, previous=older)
+
+    def test_update_fills_adjusted_range_around_a_saved_three_decimal_close(self):
+        """An imported CSV may hold only adj_close. Rounding must not push it outside the fetched range."""
+        def flat(*args, adjusted=False, **kwargs):
+            bars = self._daily(*args, adjusted=adjusted, **kwargs)
+            return [replace(bar, open=bar.close, high=bar.close, low=bar.close) for bar in bars] if adjusted else bars
+
+        self.decimals = 2
+        with patch.object(history, "datetime") as clock, patch.object(market, "daily", side_effect=flat):
+            clock.now.return_value = datetime(2026, 12, 10, 17)
+            older = history.fetch(["000001"], 120)
+            for index, row in enumerate(older["rows"]):
+                row.update(adj_open=None, adj_high=None, adj_low=None,
+                           adj_close=round(row["adj_close"] + (0.004 if index % 2 else -0.004), 3))
+            updated = history.fetch(["000001"], 120, previous=older)
+        for saved, row in zip(older["rows"], updated["rows"]):
+            self.assertEqual(row["adj_close"], saved["adj_close"])
+            self.assertEqual((row["adj_high"], row["adj_low"]),
+                             (max(row["adj_open"], row["adj_close"]), min(row["adj_open"], row["adj_close"])))
 
     def test_fetch_excludes_intraday_and_rejects_misaligned_series(self):
         self.end = 131

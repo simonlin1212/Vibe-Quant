@@ -2,7 +2,7 @@
 <h1 align="center">Vibe-Quant</h1>
 <p align="center">
   <b>Download Vibe-Quant and turn your AI Agent into your personal quant researcher.</b><br>
-  V1.1 · Chinese A-shares · Offline examples · Data cleaning · Multi-factor screening · Daily backtests · Community research
+  V1.2 · Chinese A-shares · Offline examples · Data cleaning · Multi-factor screening · Daily backtests · Community research
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="Personal noncommercial use only"></a>

@@ -1,4 +1,4 @@
-"""Public daily-data protocols documented in A-Stock-Data 3.10.5."""
+"""Public daily-data protocols documented in A-Stock-Data 3.11.1."""
 
 import calendar
 import json
@@ -20,9 +20,11 @@ from zipfile import BadZipFile, ZipFile
 from zlib import error as ZipError
 
 
+# The older fqkline path splices cached history onto the live quote, so its newest backward-adjusted bar is wrong.
 _DAILY_ENDPOINTS = (
-    "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
-    "https://ifzq.gtimg.cn/appstock/app/fqkline/get",
+    "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get",
+    "https://ifzq.gtimg.cn/appstock/app/newfqkline/get",
+    "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get",
 )
 _DAILY_COOLDOWN = 120
 _daily_unavailable_until = {}
@@ -145,6 +147,7 @@ class Bar:
     low: float
     volume: int
     open: Optional[float] = None
+    amount: Optional[float] = None
 
 
 def daily(symbol, count, *, adjusted=False):
@@ -167,7 +170,7 @@ def daily(symbol, count, *, adjusted=False):
     bars = []
     for entry in prices:
         try:
-            if not isinstance(entry, list) or len(entry) < 6:
+            if not isinstance(entry, list) or len(entry) < 9:
                 raise ValueError
             day = date.fromisoformat(entry[0])
             if bars and day <= bars[-1].day:
@@ -177,7 +180,10 @@ def daily(symbol, count, *, adjusted=False):
         open_, close, high, low = (number(entry[i], f"{symbol} {day} 日线价格") for i in (1, 2, 3, 4))
         if not low <= close <= high:
             raise RuntimeError(f"腾讯日线 {symbol} {day} 的高低价异常")
-        bars.append(Bar(day, close, high, low, shares(entry[5], symbol), open_))
+        # Traded value arrives in units of CNY 10,000 with two decimals. A blank stays unknown and never becomes zero.
+        amount = (None if entry[8] in (None, "", "-", "--")
+                  else round(number(entry[8], f"{symbol} {day} 日线成交额") * 10_000, 2))
+        bars.append(Bar(day, close, high, low, shares(entry[5], symbol), open_, amount))
     return bars
 
 

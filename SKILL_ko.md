@@ -2,7 +2,7 @@
 
 > [Vibe-Quant 공식 사이트](https://www.vibe-quant.com/) · Simon 林 · X [@linsizhen](https://x.com/linsizhen) · [simonlin0423@gmail.com](mailto:simonlin0423@gmail.com)
 
-# Vibe-Quant V1.1
+# Vibe-Quant V1.2
 
 `vibe_quant/catalog.json`이 있는 프로젝트 최상위 폴더를 찾으세요. 이 안내 파일만 설치되어 있다면 사용자에게 다운로드한 Vibe-Quant 폴더를 열어 달라고 요청하세요. 모든 명령은 그 폴더에서 실행하세요.
 

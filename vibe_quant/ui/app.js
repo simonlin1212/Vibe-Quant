@@ -1022,7 +1022,7 @@ async function runLibraryTemplate(id, datasetId) {
 
 function agentTask(template, dataset) {
   return [
-    t('在 Vibe-Quant V1.1 仓库根目录复核 {0} {1}，本地策略编号 {2}。', strategyCode(template.id), t(template.title), template.id),
+    t('在 Vibe-Quant V1.2 仓库根目录复核 {0} {1}，本地策略编号 {2}。', strategyCode(template.id), t(template.title), template.id),
     `python3 -m vibe_quant backtest --strategy ${template.id} --data ${dataset.id}`,
     t('使用{0}。如果历史字段缺失，请列出缺项并停止，不更换数据集。', t(sourceNames[dataset.source] ?? '本机数据')),
     t('请核对信号与成交的日期、选股和留仓规则、交易费用及最大回撤。若与社区结果对照，请说明样本和区间差异，并指出留出段参与筛选的影响。'),
@@ -1038,7 +1038,7 @@ function reportSummary(result, context) {
     : t('自定义 {0} 项筛选和 {1} 项排序，{2}，上市最少 {3} 个交易日', config.filters.length, config.ranks.length, config.exclude_st ? t('剔除 ST') : t('关闭 ST 过滤'), config.min_age);
   const frequency = {daily: t('每天'), weekly: t('每周'), monthly: t('每月')}[config.frequency] ?? t('每 {0} 个交易日', config.frequency);
   return [
-    t('Vibe-Quant V1.1 本机模拟 · {0}', title),
+    t('Vibe-Quant V1.2 本机模拟 · {0}', title),
     t('来源 {0}，区间 {1} 至 {2}。', t(sourceNames[source] ?? '本机数据'), result.start, result.end),
     t('{0}。最多持有 {1} 只，保留前 {2} 名，{3}调仓。', rules, config.slots, config.keep, frequency),
     t('交易费用 ¥{0}，佣金率 {1}，最低佣金 ¥{2}，卖出印花税 {3}，滑点 {4}。', number(summary.fees, 2), percent(config.commission, false, 4), number(config.min_fee, 2), percent(config.stamp, false, 4), percent(config.slippage, false, 4)),

@@ -9,7 +9,7 @@
 | 清洗日线、核对回测 | [历史数据](history.md) · [回测口径](backtest.md) |
 | 找一条可以复算的策略 | [按七类查找 41 条策略](../strategies/README.md) |
 | 查策略实现和规则参数 | [选股代码](../vibe_quant/rules.py) · [策略设定](../vibe_quant/catalog.json) |
-| 确认数据字段在哪里取 | [本仓库的取数方式](data.md) · [A-Stock-Data 公开说明](https://github.com/simonlin1212/a-stock-data/blob/0121f1ed0fa44025c13f96cb8b03062b31fc3938/SKILL.md) |
+| 确认数据字段在哪里取 | [本仓库的取数方式](data.md) · [A-Stock-Data 公开说明](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md) |
 | 看每个变量的单位和公式 | [字段字典](factors.md) |
 | 让 Agent 复核今天的量能 | [四天成交量](../skills/daily-review/SKILL.md) · [交互复盘](https://www.vibe-quant.com/agents/) |
 | 练习记录一次模拟交易 | [社区入门](https://www.vibe-quant.com/learn/) |

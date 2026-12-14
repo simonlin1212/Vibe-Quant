@@ -99,6 +99,20 @@ def _merge_values(row, incoming):
     return changed
 
 
+def _keep_saved(saved, incoming):
+    """Drop fetched values that a saved row already covers: rounding of adjusted prices and supplied traded value."""
+    # Older fetches stored adjusted prices with three decimals. Tencent now publishes two, so only rounding may differ.
+    same = [field for field in _ADJ_PRICES if saved.get(field) is not None
+            and abs(saved[field] - incoming[field]) <= 0.005 + 1e-6]
+    if saved.get("amount") is not None:
+        same.append("amount")
+    if "adj_close" in same:
+        # A saved close of 10.004 can sit just above a fetched high of 10.00. The true high is never below the close.
+        incoming = {**incoming, "adj_high": max(incoming["adj_high"], saved["adj_close"]),
+                    "adj_low": min(incoming["adj_low"], saved["adj_close"])}
+    return {field: value for field, value in incoming.items() if field not in same}
+
+
 def _read_csv(text):
     if not isinstance(text, str) or not text.strip():
         raise ValueError("请提供 UTF-8 CSV 文本")
@@ -388,7 +402,7 @@ def _fetch_stock(symbol, board, count, sessions, now):
         rows.append({"code": code, "date": bar.day.isoformat(), "board": board,
                      "open": bar.open, "high": bar.high, "low": bar.low, "close": bar.close,
                      "adj_open": adj.open, "adj_high": adj.high, "adj_low": adj.low, "adj_close": adj.close,
-                     "volume": bar.volume, "amount": None, "st": None})
+                     "volume": bar.volume, "amount": bar.amount, "st": None})
     return rows
 
 
@@ -425,7 +439,7 @@ def fetch(codes: list[str], count: int = 360, previous=None) -> dict:
             key = _key(incoming)
             if key in records:
                 try:
-                    updated += _merge_values(records[key], incoming)
+                    updated += _merge_values(records[key], _keep_saved(records[key], incoming))
                 except ValueError as exc:
                     raise ValueError(f"{exc}。请另建数据集核对原价或复权口径") from exc
             else:

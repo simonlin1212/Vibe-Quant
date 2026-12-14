@@ -2,7 +2,7 @@
 <h1 align="center">Vibe-Quant</h1>
 <p align="center">
   <b>Vibe-Quant를 다운로드하고 AI 에이전트를 나만의 퀀트 연구원으로 활용하세요.</b><br>
-  V1.1 · 중국 A주 · 오프라인 예제 · 데이터 정제 · 멀티팩터 종목 선정 · 일봉 백테스트 · 커뮤니티 토론
+  V1.2 · 중국 A주 · 오프라인 예제 · 데이터 정제 · 멀티팩터 종목 선정 · 일봉 백테스트 · 커뮤니티 토론
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="개인 비상업적 사용 전용"></a>
