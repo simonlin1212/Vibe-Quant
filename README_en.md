@@ -2,7 +2,7 @@
 <h1 align="center">Vibe-Quant</h1>
 <p align="center">
   <b>Download Vibe-Quant and turn your AI Agent into your personal quant researcher.</b><br>
-  V1.2 · Chinese A-shares · Offline examples · Data cleaning · Multi-factor screening · Daily backtests · Community research
+  V1.3 · Chinese A-shares · Offline examples · Data cleaning · Multi-factor screening · Daily backtests · Community research
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="Personal noncommercial use only"></a>
@@ -29,8 +29,8 @@
 | **Data** | Fetch public daily prices for A-shares or import your own CSV, update prices and review the data cleaning report. |
 | **Strategies** | Browse [41 public strategies across 7 categories](strategies/README.md), including small caps and low-volatility dividend stocks. Inspect the rules, run a backtest or copy a task for your agent. |
 | **Factors** | Explore **65 built-in factors**. Check each formula, how many trading days it needs and which factors your data supports. |
-| **Builder** | Choose a stock universe, combine filters and set factor weights, portfolio size, rebalancing frequency and trading costs. |
-| **Report** | Compare the equity curve with a benchmark and review maximum drawdown and monthly returns. Inspect holdings, trades and reasons for unfilled orders. |
+| **Builder** | Choose a stock universe and industries, combine filters and set factor weights, portfolio size, position sizing, rebalancing frequency and trading costs. |
+| **Report** | Compare the equity curve with a benchmark and review maximum drawdown, Calmar ratio, turnover, average cash and monthly returns. Inspect holdings, trades and reasons for unfilled orders. |
 
 **Try a backtest with this prompt**
 
@@ -117,7 +117,19 @@ python3 -m vibe_quant backtest --config examples/vq03-weekly.json
 | 2022-01-03 to 2022-12-28 | Monthly | 12 | 18 | 102.26 |
 | 2022-01-03 to 2022-12-28 | Weekly | 52 | 36 | 214.27 |
 
-Weekly rebalancing cost an extra **CNY 112.01** in this run. A scheduled review can leave every holding unchanged or trigger several trades. Find the first date when the portfolios differed, then compare the fees around that date. [More experiments](docs/lab.md) · [Video exercises](videos/README.md)
+Weekly rebalancing cost an extra **CNY 112.01** in this run. A scheduled review can leave every holding unchanged or trigger several trades. Find the first date when the portfolios differed, then compare the fees around that date.
+
+You can also choose the weekday used for selection. Changing only `frequency` to `weekly-wed` gives 36 fills and CNY 214.00 in fees. `weekly-thu` gives 42 fills and CNY 251.79. If a rule's result shifts sharply with the weekday, suspect luck first.
+
+Three more settings can change the result. All are off by default.
+
+| Setting | Effect |
+|---|---|
+| `"sizing": "picks"` | When too few stocks qualify, split equity by the number selected. By default, unfilled places stay in cash |
+| `"retry_sells": true` | Keep trying every session to sell a holding blocked by a limit-down or suspension. By default, it waits for the next rebalance |
+| `"industries": ["示例软件"]` | Limit a custom strategy to these industries. `示例软件` (sample software) is a label in the synthetic data. Real data must include daily industry labels, which prices fetched from public sources do not have |
+
+Adding `"sizing": "picks"` to the monthly configuration cuts average cash from 69.7% to 6.8%. Total return rises from 3.38% to 13.95%, and maximum drawdown widens from 8.29% to 24.83%. [Settings](docs/backtest_en.md) · [More experiments](docs/lab.md) · [Video exercises](videos/README.md)
 
 ## Historical data
 
@@ -127,7 +139,7 @@ You can run every strategy offline with the built-in synthetic data. Before usin
 |---|---|---|
 | Synthetic example | Run all 41 templates offline | All stocks and prices are fictional |
 | [A-Stock-Data](https://github.com/simonlin1212/a-stock-data) public daily bars | Request 1–20 Shanghai or Shenzhen A-shares for 120–640 sessions at a time | Coverage may be shorter. Historical special treatment (ST) flags, market caps and financial data may be missing |
-| [Local CSV](docs/history_en.md) | Merge rows by ticker and date, add historical fields or custom factors | Use only information available on the signal date. Never fill past observations with a current snapshot |
+| [Local CSV](docs/history_en.md) | Merge rows by ticker and date, add historical fields, industries or custom factors | Use only information available on the signal date. Never fill past observations with a current snapshot |
 | [Single-day screen](docs/data_en.md) | `fetch` covers 15 strategies directly. The other 26 need additional fields | A complete snapshot does not guarantee a complete time series |
 
 **Fetching data requires a network connection.** The data providers receive the tickers you select. The example tickers are test inputs. The repository includes the download and cleaning tools. You obtain the market data locally. The default storage directory for data and saved strategies is `~/.vibe-quant`.

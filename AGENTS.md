@@ -2,7 +2,7 @@
 
 按用户的语言选择上方版本，只读当前任务需要的技能。For English requests, follow AGENTS_en.md and its linked skill. 한국어 요청은 AGENTS_ko.md와 해당 한국어 스킬을 따르세요.
 
-# Vibe-Quant V1.2 研究助手
+# Vibe-Quant V1.3 研究助手
 
 在仓库根目录执行命令，使用 Python 3.9 或更高版本。Windows 可将 `python3` 换成 `py -3`。无需 API Key 或额外安装依赖。
 
@@ -13,7 +13,7 @@
 - 打开系统或初次试用，运行 `python3 -m vibe_quant ui`，告诉用户终端显示的本机地址。页面和命令行使用同一套回测代码。先用自带的合成示例，不把模拟编号对应到真实股票。
 - 用户给出 VQ 编号时，先打开相应的 [策略卡](strategies/README.md)。以 VQ03 为例，`python3 -m vibe_quant show 3` 读规则、历史记录和帖子，`python3 -m vibe_quant demo 3` 验单日，`python3 -m vibe_quant backtest --strategy 3 --data demo` 跑合成历史。需要同样本对照时使用 `examples/vq03-monthly.json` 与 `examples/vq03-weekly.json`。
 - 用户要跑自己的历史行情时，先用 `python3 -m vibe_quant data list` 找可用数据集，再根据范围使用 `data fetch`、`data import` 或 `data export`。命令与清洗规则见 [本机接口](docs/api.md)。把返回的 `dataset.id` 用作 `--data` 参数，保留原始版本。`examples/price-volume.json` 显式关闭了 ST 过滤，只用于接受这一假设的研究。
-- 要复算网页中的方案，读取 [历史数据说明](docs/history.md) 与 [回测口径](docs/backtest.md)。打开导出的 JSON 核对股票池、日期、调仓频率、权重、费用和数据集，再执行 `python3 -m vibe_quant backtest --config local/strategy.json`。若文件只有参数，须用 `--data` 指定数据集编号或 CSV 路径。仅在任务明确使用合成示例时指定 `--data demo`。找不到数据集时停下说明。核对结果里的 `source` 和 `dataset` 后再解读。
+- 要复算网页中的方案，读取 [历史数据说明](docs/history.md) 与 [回测口径](docs/backtest.md)。打开导出的 JSON 核对股票池、日期、调仓频率、资金分配（`sizing`）、未成交卖单是否接着卖（`retry_sells`）、行业限定（`industries`）、权重、费用和数据集，再执行 `python3 -m vibe_quant backtest --config local/strategy.json`。若文件只有参数，须用 `--data` 指定数据集编号或 CSV 路径。仅在任务明确使用合成示例时指定 `--data demo`。找不到数据集时停下说明。核对结果里的 `source` 和 `dataset` 后再解读。
 - 只问某个收盘日的筛选或一条策略的规则，用 `python3 -m vibe_quant list` 匹配编号，`python3 -m vibe_quant show 1` 查看字段，`python3 -m vibe_quant demo 1` 离线演示。
 - 要用历史行情时确认用户指定的范围，检查每个因子在每个信号日是否可得，分开预热期与报告期。当天的市值、ST 状态、行业和财报不能直接填到过去。缺少字段须停下说明，不能静默改变规则。
 - 比较两个策略时固定同一数据版本、区间、股票池、基准与费用，每次只改一处。注明样本来自合成、公开日线还是自行导入。报告应给出可复查的信号日、成交日、未成交原因、成本、回撤及限制。

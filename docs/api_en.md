@@ -1,6 +1,6 @@
 [简体中文](api.md) · **English** · [한국어](api_ko.md)
 
-# Vibe-Quant V1.2 local API
+# Vibe-Quant V1.3 local API
 
 Run commands from the repository root with Python 3.9 or later.
 
@@ -31,13 +31,15 @@ The workbench and CLI share column names and export UTF-8 CSV with a BOM. Import
 
 | Request | Input | Success |
 | --- | --- | --- |
-| `GET /api/state?dataset=demo` | Query `dataset`, default `demo` | Product and version, dataset summaries, active data, saved strategies, factors and templates |
+| `GET /api/state?dataset=demo` | Query `dataset`, default `demo` | Product and version, dataset summaries, active data, saved strategies, factors, industry names and templates |
 | `GET /api/demo?strategy=1` | Built-in `strategy` ID, 1 to 41 | One synthetic daily screen with `source` set to `synthetic` |
 | `GET /api/data.csv?dataset=demo` | Query `dataset` with `demo` or a local ID | Daily bars and available factors as UTF-8 CSV |
 | `POST /api/fetch` | `codes` array of six-digit tickers, `count` of 120–640 trading days (default 360), optional `previous` dataset ID | `dataset` summary |
 | `POST /api/import` | CSV `text`, dataset `name` and optional `previous` ID | `dataset` summary |
 | `POST /api/strategy` | `name`, `config` object and optional `dataset` ID | `strategy` with `id`, `name`, `config` and the dataset ID saved with it |
 | `POST /api/backtest` | `dataset` ID and `config` object | Same backtest result as the CLI |
+
+`config` accepts optional settings including `frequency`, `sizing`, `retry_sells` and `industries`. See [backtest rules](backtest_en.md) for their values. `industries` in `/api/state` lists every industry name in the active dataset, or an empty list when it has none.
 
 Dataset summaries include source, dates, row count, tickers and a cleaning report. Updates get new IDs so earlier versions can be replayed. Datasets and strategies live in `~/.vibe-quant` by default. Use `VIBE_QUANT_HOME` to choose another directory outside the source tree.
 

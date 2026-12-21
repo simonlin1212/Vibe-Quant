@@ -75,7 +75,7 @@ def _name(value):
 def _configuration(value):
     if not isinstance(value, dict):
         raise RequestError("请提供 JSON 对象形式的策略配置。")
-    for key in ("exclude_st", "reweight"):
+    for key in ("exclude_st", "reweight", "retry_sells"):
         if key in value and type(value[key]) is not bool:
             raise RequestError(f"配置中的 {key} 须为 true 或 false。")
     if len(_json_bytes(value)) > MAX_CONFIG:
@@ -207,6 +207,7 @@ def _state(store, identifier):
         "active": _dataset_summary(dataset),
         "strategies": store.strategies(),
         "factors": state["factors"],
+        "industries": state["industries"],
         "templates": templates,
     }
 

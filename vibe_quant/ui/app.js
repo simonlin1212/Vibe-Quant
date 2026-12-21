@@ -10,11 +10,17 @@ const SVG = 'http://www.w3.org/2000/svg';
 const sourceNames = {synthetic: '合成示例', astock: '公开历史行情', import: '本机 CSV'};
 const defaults = {
   template: 0, capital: 100000, slots: 4, keep: 8, frequency: 'weekly', reweight: false,
-  boards: ['main', 'gem', 'star'], exclude_st: true, min_age: 20, filters: [],
+  sizing: 'slots', retry_sells: false, boards: ['main', 'gem', 'star'], industries: [], exclude_st: true, min_age: 20, filters: [],
   ranks: [{key: 'bias20', direction: 'asc', weight: 1}],
   commission: 0.0003, min_fee: 5, stamp: 0.0005, slippage: 0.0005, benchmark: 'equal',
 };
 const numericKeys = ['capital', 'slots', 'keep', 'min_age', 'commission', 'min_fee', 'stamp', 'slippage'];
+const frequencyNames = {
+  daily: '每天', weekly: '每周', monthly: '每月',
+  'weekly-mon': '每周一收盘选股、下一交易日', 'weekly-tue': '每周二收盘选股、下一交易日',
+  'weekly-wed': '每周三收盘选股、下一交易日', 'weekly-thu': '每周四收盘选股、下一交易日',
+  'weekly-fri': '每周五收盘选股、下一交易日',
+};
 const operators = ['>', '>=', '<', '<=', '==', '!='];
 const libraryGroups = ['量价信号', '小市值', '红利策略', '低波与风控', '低估值', '多因子组合', '质量成长'];
 const pageSize = 20;
@@ -22,7 +28,7 @@ const app = {
   payload: null, result: null, resultContext: null, revision: 0, dirty: false, running: false, dataPending: false,
   datasetRequest: 0, runRequest: 0, currentView: 'workspace', mode: 'nav', issue: '',
   libraryId: 1, libraryGroup: '', libraryRunning: false,
-  reportTab: 'holdings', page: 0, configExtra: {}, filters: [], ranks: [], cleanConfig: null, pendingLibraryRun: null,
+  reportTab: 'holdings', page: 0, configExtra: {}, filters: [], ranks: [], industries: [], cleanConfig: null, pendingLibraryRun: null,
 };
 let toastTimer;
 let toastError = '';
@@ -228,7 +234,32 @@ function populateOptions() {
     controls.benchmark.append(option(benchmark, t('{0}（当前数据缺失）', benchmark)));
   }
   controls.benchmark.value = benchmark;
+  renderIndustries();
 }
+
+// 选过、但当前数据里没有的行业也列出来，换数据集时不悄悄丢掉
+function renderIndustries() {
+  const known = app.payload?.industries ?? [];
+  const missing = app.industries.filter(name => !known.includes(name));
+  $('#industry-details').hidden = !known.length && !missing.length;
+  $('#industry-count').textContent = app.industries.length ? t('{0} 项', app.industries.length) : t('不限');
+  $('#industry-list').replaceChildren(...[...known, ...missing].map(name => {
+    const label = element('label', undefined, 'check');
+    const input = element('input');
+    input.type = 'checkbox';
+    input.checked = app.industries.includes(name);
+    input.addEventListener('change', () => {
+      app.industries = input.checked ? [...app.industries, name] : app.industries.filter(item => item !== name);
+      $('#industry-count').textContent = app.industries.length ? t('{0} 项', app.industries.length) : t('不限');
+    });
+    label.append(input, document.createTextNode(known.includes(name) ? t(name) : t('{0}（当前数据缺失）', name)));
+    return label;
+  }));
+}
+
+// 内置模板只认这几项；股票池、行业、上市天数、成交额门槛、筛选和排序由模板自己定，写进去会让人误读
+const templateKeys = ['template', 'start', 'end', 'frequency', 'capital', 'slots', 'keep', 'reweight',
+  'sizing', 'retry_sells', 'commission', 'min_fee', 'stamp', 'slippage', 'benchmark'];
 
 function readConfig() {
   const config = {...app.configExtra, template: Number(controls.template.value)};
@@ -240,19 +271,13 @@ function readConfig() {
   config.frequency = controls.frequency.value === 'custom' ? Number(controls.interval.value) : controls.frequency.value;
   config.boards = $$('input[name="boards"]:checked', form).map(input => input.value);
   config.exclude_st = controls.exclude_st.checked;
+  config.industries = app.industries;
   config.reweight = controls.reweight.checked;
+  config.sizing = controls.sizing.value;
+  config.retry_sells = controls.retry_sells.checked;
   config.filters = app.filters;
   config.ranks = app.ranks;
   config.benchmark = controls.benchmark.value || 'equal';
-  return config;
-}
-
-// 内置模板只认这几项；股票池、上市天数、成交额门槛、筛选和排序由模板自己定，写进文件会让人误读
-const templateKeys = ['template', 'start', 'end', 'frequency', 'capital', 'slots', 'keep', 'reweight',
-  'commission', 'min_fee', 'stamp', 'slippage', 'benchmark'];
-
-function exportedConfig() {
-  const config = readConfig();
   if (!config.template) return config;
   return Object.fromEntries(templateKeys.filter(key => key in config).map(key => [key, config[key]]));
 }
@@ -270,7 +295,8 @@ function normalizeConfig(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error(t('策略配置须为 JSON 对象。'));
   const sid = config.template ?? 0;
   if (!Number.isInteger(sid) || sid < 0 || sid > 41) throw new Error(t('策略模板编号须为 0 到 41。'));
-  for (const [key, label] of [['exclude_st', t('剔除 ST')], ['reweight', t('重新等权')]]) {
+  if (sid && config.industries?.length) throw new Error(t('industries 只适用于 template=0 的自定义策略'));
+  for (const [key, label] of [['exclude_st', t('剔除 ST')], ['reweight', t('重新等权')], ['retry_sells', t('清仓没卖完的每日接着卖')]]) {
     if (key in config && typeof config[key] !== 'boolean') throw new Error(t('配置中的「{0}」须为 true 或 false。', label));
   }
   for (const key of ['start', 'end']) {
@@ -310,12 +336,21 @@ function setCapitalInputs(config) {
 
 function writeConfig(raw) {
   const config = normalizeConfig(raw);
+  if (!Array.isArray(config.industries) || config.industries.some(name => typeof name !== 'string')) {
+    throw new Error(t('配置中的「{0}」无效。', t('限定行业')));
+  }
+  if (!['slots', 'picks'].includes(config.sizing)) throw new Error(t('配置中的「{0}」无效。', t('资金分配')));
   if (!Array.isArray(config.boards) || !Array.isArray(config.filters) || !Array.isArray(config.ranks) ||
       [...config.filters, ...config.ranks].some(row => !row || typeof row.key !== 'string')) {
     throw new Error(t('请核对配置中的股票池、筛选条件和排序因子。'));
   }
-  if (numericKeys.some(key => !isNumber(config[key])) ||
-      !['weekly', 'monthly', 'daily'].includes(config.frequency) && !(Number.isInteger(config.frequency) && config.frequency > 0)) {
+  // 用作对象的键时 ['weekly'] 会变成 'weekly'，所以先认类型
+  const {frequency, benchmark} = config;
+  if (!(typeof frequency === 'string' && Object.hasOwn(frequencyNames, frequency)) && !(Number.isInteger(frequency) && frequency > 0)) {
+    throw new Error(t('frequency 须为 daily、weekly、weekly-mon 至 weekly-fri、monthly 或正整数'));
+  }
+  if (typeof benchmark !== 'string') throw new Error(t('配置中的「{0}」无效。', t('对照基准')));
+  if (numericKeys.some(key => !isNumber(config[key]))) {
     throw new Error(t('配置中的资金、费率、调仓或数量参数无效。'));
   }
   app.configExtra = {...raw};
@@ -326,6 +361,10 @@ function writeConfig(raw) {
   setCapitalInputs(config);
   for (const input of $$('input[name="boards"]', form)) input.checked = config.boards.includes(input.value);
   controls.exclude_st.checked = config.exclude_st;
+  controls.sizing.value = config.sizing;
+  controls.retry_sells.checked = config.retry_sells;
+  app.industries = [...config.industries];
+  renderIndustries();
   if (![...controls.benchmark.options].some(item => item.value === config.benchmark)) {
     controls.benchmark.append(option(config.benchmark, t('{0}（当前数据缺失）', config.benchmark)));
   }
@@ -498,6 +537,14 @@ function renderMetrics() {
       return metric;
     }));
   }
+  const extra = $('#report-extra');
+  extra.hidden = !isNumber(summary.average_holdings);
+  extra.textContent = extra.hidden ? '' : [
+    t('卡玛比率 {0}', fixed(summary.calmar)),
+    t('年化单边换手 {0} 倍', number(summary.annual_turnover, 2)),
+    t('平均持股 {0} 只', number(summary.average_holdings, 1)),
+    t('平均现金占比 {0}', percent(summary.average_cash)),
+  ].join(' · ');
 }
 
 function renderResultStatus() {
@@ -1022,7 +1069,7 @@ async function runLibraryTemplate(id, datasetId) {
 
 function agentTask(template, dataset) {
   return [
-    t('在 Vibe-Quant V1.2 仓库根目录复核 {0} {1}，本地策略编号 {2}。', strategyCode(template.id), t(template.title), template.id),
+    t('在 Vibe-Quant V1.3 仓库根目录复核 {0} {1}，本地策略编号 {2}。', strategyCode(template.id), t(template.title), template.id),
     `python3 -m vibe_quant backtest --strategy ${template.id} --data ${dataset.id}`,
     t('使用{0}。如果历史字段缺失，请列出缺项并停止，不更换数据集。', t(sourceNames[dataset.source] ?? '本机数据')),
     t('请核对信号与成交的日期、选股和留仓规则、交易费用及最大回撤。若与社区结果对照，请说明样本和区间差异，并指出留出段参与筛选的影响。'),
@@ -1036,11 +1083,18 @@ function reportSummary(result, context) {
   const rules = template
     ? t('使用 {0} 的筛选与排序规则', strategyCode(template.id))
     : t('自定义 {0} 项筛选和 {1} 项排序，{2}，上市最少 {3} 个交易日', config.filters.length, config.ranks.length, config.exclude_st ? t('剔除 ST') : t('关闭 ST 过滤'), config.min_age);
-  const frequency = {daily: t('每天'), weekly: t('每周'), monthly: t('每月')}[config.frequency] ?? t('每 {0} 个交易日', config.frequency);
+  const frequency = Object.hasOwn(frequencyNames, config.frequency) ? t(frequencyNames[config.frequency]) : t('每 {0} 个交易日', config.frequency);
+  const options = [
+    !template && config.industries.length ? t('只选这些行业：{0}。', config.industries.map(name => t(name)).join(locale.separator())) : '',
+    config.reweight ? t('调仓时重新等权。') : '',
+    config.sizing === 'picks' ? t('资金按选出的只数等分。') : '',
+    config.retry_sells ? t('清仓没卖完的，每个交易日接着卖。') : '',
+  ].filter(Boolean).join(locale.tag.startsWith('zh') ? '' : ' ');
   return [
-    t('Vibe-Quant V1.2 本机模拟 · {0}', title),
+    t('Vibe-Quant V1.3 本机模拟 · {0}', title),
     t('来源 {0}，区间 {1} 至 {2}。', t(sourceNames[source] ?? '本机数据'), result.start, result.end),
     t('{0}。最多持有 {1} 只，保留前 {2} 名，{3}调仓。', rules, config.slots, config.keep, frequency),
+    ...(options ? [options] : []),
     t('交易费用 ¥{0}，佣金率 {1}，最低佣金 ¥{2}，卖出印花税 {3}，滑点 {4}。', number(summary.fees, 2), percent(config.commission, false, 4), number(config.min_fee, 2), percent(config.stamp, false, 4), percent(config.slippage, false, 4)),
     t('累计收益 {0}，年化收益 {1}，最大回撤 {2}。', percent(summary.total_return, true), percent(summary.annual_return, true), percent(summary.max_drawdown)),
     t('结果仅适用于本次样本和参数。数据覆盖、交易成本及市场阶段都会影响结果。模拟表现不代表未来收益。'),
@@ -1308,7 +1362,7 @@ $('#config-file').addEventListener('change', async event => {
   finally { input.value = ''; }
 });
 $('#export-config').addEventListener('click', () => {
-  if (active()) download(t('Vibe-Quant-策略配置.json'), JSON.stringify({dataset: active().id, config: exportedConfig()}, null, 2), 'application/json');
+  if (active()) download(t('Vibe-Quant-策略配置.json'), JSON.stringify({dataset: active().id, config: readConfig()}, null, 2), 'application/json');
 });
 $('#export-report-json').addEventListener('click', () => {
   if (app.result) download(t('Vibe-Quant-回测报告.json'), JSON.stringify(app.result, null, 2), 'application/json');

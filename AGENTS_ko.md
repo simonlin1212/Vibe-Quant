@@ -1,6 +1,6 @@
 [简体中文](AGENTS.md) · [English](AGENTS_en.md) · **한국어**
 
-# Vibe-Quant V1.2 리서치 에이전트
+# Vibe-Quant V1.3 리서치 에이전트
 
 저장소 최상위 폴더에서 Python 3.9 이상으로 명령을 실행하세요. Windows에서는 `python3` 대신 `py -3`를 사용할 수 있습니다. Vibe-Quant에는 API 키나 추가 패키지가 필요하지 않습니다. 사용자의 언어로 답하고 명령어, 필드명, 종목 코드는 원문 그대로 유지하세요.
 
@@ -9,7 +9,7 @@
 - **처음 사용하거나 화면 열기**　`python3 -m vibe_quant ui`를 실행하고 터미널에 표시된 로컬 주소를 알려 주세요. 브라우저와 명령줄은 같은 백테스트 엔진을 사용합니다. 내장된 가상 데이터로 시작하세요. 가상 종목 코드를 실제 주식과 연결하지 마세요.
 - **전략 번호로 실행하기**　해당 [전략 설명](strategies/README.md)을 여세요. VQ03이라면 `python3 -m vibe_quant show 3`으로 규칙, 공개 결과와 토론 링크를 확인하고 `python3 -m vibe_quant demo 3`으로 하루치 종목을 선별하세요. `python3 -m vibe_quant backtest --strategy 3 --data demo`로 가상 시세를 백테스트합니다. 같은 표본에서 비교할 때는 `examples/vq03-monthly.json`과 `examples/vq03-weekly.json`을 사용하세요.
 - **사용자의 과거 시세 사용하기**　먼저 `python3 -m vibe_quant data list`로 데이터 세트를 확인하세요. 요청 범위에 따라 `data fetch`, `data import` 또는 `data export`를 선택하세요. [로컬 API와 정제 규칙](docs/api_ko.md)을 따르고 반환된 `dataset.id`를 `--data`에 지정하세요. 기존 버전은 보관하세요. `examples/price-volume.json`은 ST 종목 제외 기능을 끕니다. 사용자가 이 가정을 받아들일 때만 사용하세요.
-- **화면에서 실행한 결과 재현하기**　[과거 데이터 안내](docs/history_ko.md)와 [백테스트 기준](docs/backtest_ko.md)을 읽으세요. 내보낸 JSON의 대상 종목군, 기간, 리밸런싱 주기, 가중치, 비용과 데이터 세트를 확인한 뒤 `python3 -m vibe_quant backtest --config local/strategy.json`을 실행하세요. 설정값만 들어 있는 파일이라면 `--data`로 데이터 세트 ID나 CSV 경로를 지정하세요. 사용자가 가상 예제를 명시한 경우에만 `--data demo`를 사용하세요. 데이터 세트를 찾을 수 없으면 중단하고 이유를 설명하세요. 결과의 `source`와 `dataset`을 확인한 후 해석하세요.
+- **화면에서 실행한 결과 재현하기**　[과거 데이터 안내](docs/history_ko.md)와 [백테스트 기준](docs/backtest_ko.md)을 읽으세요. 내보낸 JSON의 대상 종목군, 기간, 리밸런싱 주기, 자금 배분(`sizing`), 미체결 매도 재시도(`retry_sells`), 업종 제한(`industries`), 가중치, 비용과 데이터 세트를 확인한 뒤 `python3 -m vibe_quant backtest --config local/strategy.json`을 실행하세요. 설정값만 들어 있는 파일이라면 `--data`로 데이터 세트 ID나 CSV 경로를 지정하세요. 사용자가 가상 예제를 명시한 경우에만 `--data demo`를 사용하세요. 데이터 세트를 찾을 수 없으면 중단하고 이유를 설명하세요. 결과의 `source`와 `dataset`을 확인한 후 해석하세요.
 - **특정 거래일의 종목 선별이나 규칙 확인하기**　`python3 -m vibe_quant list`로 번호를 찾고 `python3 -m vibe_quant show 1`로 필수 항목을 확인하세요. `python3 -m vibe_quant demo 1`은 오프라인 예제입니다. 번호는 요청에 맞게 바꾸세요.
 - **과거 시점 검증하기**　연구 범위를 확인하고 신호일마다 당시 알 수 있었던 팩터 값인지 검토하세요. 지표 계산에 필요한 사전 기간과 성과 측정 기간을 구분하세요. 현재 시가총액, ST 지정 여부, 업종과 재무 정보를 과거에 소급 적용하지 마세요. 필수 항목이 빠졌다면 중단하고 누락된 항목을 설명하세요. 임의로 규칙을 바꾸지 마세요.
 - **전략 비교하기**　데이터 버전, 기간, 종목군, 벤치마크와 비용을 고정하고 한 번에 한 조건만 바꾸세요. 가상 데이터, 공개 일봉, 사용자가 가져온 데이터를 구분하세요. 신호일과 체결일, 미체결 사유, 비용, 낙폭과 한계를 검증할 수 있게 보고하세요.

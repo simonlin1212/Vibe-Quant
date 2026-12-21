@@ -1,13 +1,15 @@
 """Daily schedule, target selection and cash-constrained opening executions."""
 
 import math
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from typing import Optional
 
 from .indicators import positive, traded
 
 
+# Signal on the last session up to that weekday; execute on the next one. "weekly-fri" equals "weekly".
+WEEKDAYS = {"weekly-mon": 0, "weekly-tue": 1, "weekly-wed": 2, "weekly-thu": 3, "weekly-fri": 4}
 ADJUSTMENT_WARNING = "持仓或基准的复权比例发生变化。净值按原价计算，现金分红和送转需另行核算，结果可能偏离全收益。"
 
 
@@ -25,6 +27,9 @@ def signal_dates(calendar: list[date], start: date, end: date, frequency) -> lis
             hit = True
         elif frequency == "weekly":
             hit = current.isocalendar()[:2] != previous.isocalendar()[:2]
+        elif frequency in WEEKDAYS:
+            shift = timedelta(days=WEEKDAYS[frequency] + 1)
+            hit = (current - shift).isocalendar()[:2] != (previous - shift).isocalendar()[:2]
         elif frequency == "monthly":
             hit = (current.year, current.month) != (previous.year, previous.month)
         else:
@@ -184,12 +189,14 @@ class Portfolio:
         self.cash = cents(settings["capital"])
         self.slots = settings["slots"]
         self.reweight = settings["reweight"]
+        self.sizing = settings["sizing"]
         self.commission = Decimal(str(settings["commission"]))
         self.min_fee = cents(settings["min_fee"])
         self.stamp = Decimal(str(settings["stamp"]))
         self.slippage = Decimal(str(settings["slippage"]))
         self.positions: dict[str, int] = {}
         self.marks: dict[str, int] = {}
+        self.pending: dict[str, date] = {}
         self.trades: list[dict] = []
         self.unfilled: list[dict] = []
         self.fees = 0
@@ -247,6 +254,31 @@ class Portfolio:
             self._unfilled(day, signal, code, side, reason, shares)
         return price
 
+    def _sell(self, day, signal, code, requested, current, previous) -> None:
+        row, prior = current.get(code), previous.get(code)
+        price = self._order_price(day, signal, code, "sell", row, prior, requested)
+        if price is None:
+            return
+        lot = lot_rule((row or prior or {}).get("board", "main"))
+        shares = requested if requested <= row["volume"] else lot_shares(row["volume"], lot)
+        amount = shares * price
+        if shares > 0 and self.cash + amount < self._fee(amount, "sell"):
+            self._unfilled(day, signal, code, "sell", "insufficient_cash", requested)
+            return
+        if shares > 0:
+            self._trade(day, signal, code, "sell", shares, price)
+        if shares < requested:
+            self._unfilled(day, signal, code, "sell", "volume_limit", requested, shares)
+
+    def retry_sells(self, day: date, current: dict, previous: dict) -> bool:
+        """Try again to sell what the last schedule should have sold. Proceeds wait for the next schedule."""
+        before = len(self.trades)
+        for code, signal in list(self.pending.items()):
+            self._sell(day, signal, code, self.positions[code], current, previous)
+            if code not in self.positions:
+                del self.pending[code]
+        return len(self.trades) > before
+
     def rebalance(self, day: date, signal: date, target: list[str], current: dict, previous: dict) -> None:
         target_codes = set(target)
         opening_marks = {}
@@ -254,34 +286,22 @@ class Portfolio:
             row = current.get(code)
             opening = positive(row.get("open")) if row is not None and traded(row) else None
             opening_marks[code] = cents(opening) if opening is not None else self.marks[code]
-        budget = (self.cash + sum(qty * opening_marks[code] for code, qty in self.positions.items())) / self.slots
+        budget = (self.cash + sum(qty * opening_marks[code] for code, qty in self.positions.items()))
+        # The position cap stays at `slots`: an unsold holding must not take a new pick's place in the budget.
+        budget /= len(target) if self.sizing == "picks" and target else self.slots
 
         # Only shares from earlier sessions enter this sell loop. Today's buys are T+1 locked.
         for code, held in list(self.positions.items()):
-            row, prior = current.get(code), previous.get(code)
-            board = (row or prior or {}).get("board", "main")
-            lot = lot_rule(board)
-            exit_position = code not in target_codes
-            if exit_position:
+            if code not in target_codes:
                 requested = held
             elif self.reweight and opening_marks[code] > 0:
+                lot = lot_rule((current.get(code) or previous.get(code) or {}).get("board", "main"))
                 requested = lot_shares(held - max(0, budget / opening_marks[code]), lot)
             else:
                 continue
-            if requested <= 0:
-                continue
-            price = self._order_price(day, signal, code, "sell", row, prior, requested)
-            if price is None:
-                continue
-            shares = requested if requested <= row["volume"] else lot_shares(row["volume"], lot)
-            amount = shares * price
-            if shares > 0 and self.cash + amount < self._fee(amount, "sell"):
-                self._unfilled(day, signal, code, "sell", "insufficient_cash", requested)
-                continue
-            if shares > 0:
-                self._trade(day, signal, code, "sell", shares, price)
-            if shares < requested:
-                self._unfilled(day, signal, code, "sell", "volume_limit", requested, shares)
+            if requested > 0:
+                self._sell(day, signal, code, requested, current, previous)
+        self.pending = {code: signal for code in self.positions if code not in target_codes}
 
         for code in target:
             held = self.positions.get(code, 0)

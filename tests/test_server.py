@@ -53,7 +53,7 @@ class ServerTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.backtest = SimpleNamespace(
-            describe=Mock(return_value={"factors": [], "templates": [{"id": 1, "available": True, "missing": []}]}),
+            describe=Mock(return_value={"factors": [], "industries": ["示例制造"], "templates": [{"id": 1, "available": True, "missing": []}]}),
             run=Mock(return_value={"nav": [1, 1.1]}),
         )
         patcher = patch.object(vibe_quant, "backtest", self.backtest, create=True)
@@ -114,8 +114,9 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.httpd.server_address[0], "127.0.0.1")
         status, state = self.request("GET", "/api/state?dataset=demo")
         self.assertEqual(status, 200)
-        self.assertEqual((state["name"], state["version"]), ("vibe-quant", "V1.2"))
+        self.assertEqual((state["name"], state["version"]), ("vibe-quant", "V1.3"))
         self.assertEqual(state["active"], state["datasets"][0])
+        self.assertEqual(state["industries"], ["示例制造"])
         self.assertEqual(state["active"]["start"], "2025-01-06")
         self.assertEqual(state["active"]["codes"], ["990001"])
         self.assertEqual(state["templates"][0]["title"], "小盘均线回归")
@@ -255,7 +256,7 @@ class ServerTest(unittest.TestCase):
         ])
 
     def test_configuration_boolean_values_are_strict(self):
-        for key in ("exclude_st", "reweight"):
+        for key in ("exclude_st", "reweight", "retry_sells"):
             for value in (None, "false", 0):
                 with self.subTest(key=key, value=value):
                     status, reply = self.request("POST", "/api/backtest", {"dataset": "demo", "config": {key: value}})

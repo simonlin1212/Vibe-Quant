@@ -1,5 +1,6 @@
 import unittest
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 from vibe_quant import backtest, history
 from vibe_quant.indicators import History
@@ -63,6 +64,128 @@ class BacktestTests(unittest.TestCase):
                 result = backtest.run(data, custom(start=days[1], frequency=frequency))
                 self.assertEqual([entry["date"] for entry in result["schedule"]], expected)
                 self.assertEqual(result["schedule"][0]["signal_date"], days[0])
+
+    def test_weekday_schedule_uses_the_last_session_up_to_that_day(self):
+        # 2024-01-10 (Wed) is closed: the Wednesday signal falls back to Tuesday.
+        days = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-08", "2024-01-09",
+                "2024-01-11", "2024-01-12", "2024-01-15", "2024-01-16", "2024-01-17", "2024-01-18"]
+        data = dataset([bar(day) for day in days])
+
+        def signals(frequency):
+            result = backtest.run(data, custom(start=days[1], frequency=frequency))
+            return [entry["signal_date"] for entry in result["schedule"]][1:]
+
+        self.assertEqual(signals("weekly-mon"), ["2024-01-08", "2024-01-15"])
+        self.assertEqual(signals("weekly-wed"), ["2024-01-03", "2024-01-09", "2024-01-17"])
+        self.assertEqual(signals("weekly-fri"), signals("weekly"))
+        for frequency in ("weekly-sat", "Weekly-Mon", "week", 0, True, 1.5, None):
+            with self.subTest(frequency=frequency), self.assertRaisesRegex(ValueError, "frequency"):
+                backtest.run(data, custom(frequency=frequency))
+
+    def test_industries_use_the_label_on_the_signal_day(self):
+        rows = [bar(TUESDAY, A, custom_signal=2, industry="银行"), bar(TUESDAY, B, industry="煤炭"),
+                bar(WEDNESDAY, A, custom_signal=2, industry="煤炭"), bar(WEDNESDAY, B, industry="煤炭"),
+                bar(THURSDAY, A, industry="煤炭"), bar(THURSDAY, B, industry="煤炭")]
+        result = backtest.run(dataset(rows), custom(industries=["煤炭"]))
+        self.assertEqual([(t["date"], t["side"], t["code"]) for t in result["trades"]], [
+            (WEDNESDAY, "buy", B), (THURSDAY, "sell", B), (THURSDAY, "buy", A),
+        ])
+        self.assertEqual(backtest.run(dataset(rows), custom(industries=[]))["trades"],
+                         backtest.run(dataset(rows), custom())["trades"])
+        for value, message in (("煤炭", "industries 须为"), ([""], "industries 须为"), (["电力"], "没有行业 电力")):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, message):
+                backtest.run(dataset(rows), custom(industries=value))
+        rows[1].pop("industry")
+        with self.assertRaisesRegex(ValueError, "industry"):
+            backtest.run(dataset(rows), custom(start=WEDNESDAY, industries=["煤炭"]))
+        # Without a start date the gap must stop the run too, not slide it to the next labelled day.
+        with self.assertRaisesRegex(ValueError, f"{TUESDAY} {B}: 缺少可用因子 industry"):
+            backtest.run(dataset(rows), custom(industries=["煤炭"]))
+        self.assertEqual(backtest.describe(dataset(rows))["industries"], ["煤炭", "银行"])
+
+    def test_built_in_templates_reject_an_industry_limit(self):
+        data = history.demo()
+        with self.assertRaisesRegex(ValueError, "industries 只适用于 template=0"):
+            backtest.run(data, {"template": 1, "industries": ["银行"]})
+        self.assertEqual(backtest.run(data, {"template": 1, "industries": []})["trades"],
+                         backtest.run(data, {"template": 1})["trades"])
+
+    def test_rebalances_without_picks_are_reported_as_attempted_exits(self):
+        rows = [bar(TUESDAY), bar(WEDNESDAY, custom_signal=0), bar(THURSDAY, custom_signal=0), bar(FRIDAY)]
+        result = backtest.run(dataset(rows), custom(filters=[{"key": "custom_signal", "op": ">", "value": 0}]))
+        self.assertEqual([(t["date"], t["side"]) for t in result["trades"]], [(WEDNESDAY, "buy"), (THURSDAY, "sell")])
+        self.assertIn("3 次调仓中有 2 次没有选出股票，这几次没有买入，有旧仓时会尝试清仓。", result["warnings"])
+
+    def test_ratios_to_equity_are_empty_after_a_wipeout(self):
+        curve = [{"date": TUESDAY, "equity": 100.0, "nav": 1.0, "cash": 100.0, "drawdown": 0.0, "benchmark": 1.0},
+                 {"date": WEDNESDAY, "equity": 0.0, "nav": 0.0, "cash": 0.0, "drawdown": -1.0, "benchmark": 1.0}]
+        book = SimpleNamespace(trades=[{"date": WEDNESDAY, "amount": 100.0}], fees=0)
+        summary = backtest._summary(book, curve, [0])
+        self.assertIsNone(summary["annual_turnover"])
+        self.assertIsNone(summary["average_cash"])
+        self.assertEqual(summary["total_return"], -1)
+
+    def test_sizing_by_picks_splits_capital_but_keeps_the_position_cap(self):
+        rows = [bar(day, code) for day in (TUESDAY, WEDNESDAY) for code in (A, B)]
+        config = custom(capital=20_000, slots=4, keep=4)
+        by_slots = backtest.run(dataset(rows), config)
+        by_picks = backtest.run(dataset(rows), {**config, "sizing": "picks"})
+        self.assertEqual([t["shares"] for t in by_slots["trades"]], [500, 500])
+        self.assertEqual([t["shares"] for t in by_picks["trades"]], [1000, 1000])
+        self.assertIn("1 次调仓中有 1 次选出的股票少于持股数量，空出的名额留作现金。", by_slots["warnings"])
+        self.assertIn("1 次调仓中有 1 次选出的股票少于持股数量，资金按选出的只数等分。", by_picks["warnings"])
+        self.assertAlmostEqual(by_slots["summary"]["average_cash"], 0.5)
+        self.assertEqual(by_picks["summary"]["average_holdings"], 2)
+        # Half of the 20,000 bought over 20,000 equity, one session, 252 sessions a year.
+        self.assertAlmostEqual(by_picks["summary"]["annual_turnover"], 126)
+
+        # A stays unsold at the limit. One pick must still find a free slot under the cap of two.
+        rows = [bar(TUESDAY, A, custom_signal=2), bar(TUESDAY, B), bar(WEDNESDAY, A), bar(WEDNESDAY, B, custom_signal=2),
+                bar(THURSDAY, A, price=9, preclose=10), bar(THURSDAY, B)]
+        result = backtest.run(dataset(rows), custom(
+            slots=2, keep=1, sizing="picks", filters=[{"key": "custom_signal", "op": ">", "value": 1}]))
+        self.assertEqual([(t["date"], t["code"]) for t in result["trades"]], [(WEDNESDAY, A)])
+        self.assertEqual([(u["code"], u["side"], u["reason"]) for u in result["unfilled"][-2:]],
+                         [(A, "sell", "limit_down"), (B, "buy", "insufficient_cash")])
+        with self.assertRaisesRegex(ValueError, "sizing"):
+            backtest.run(dataset(rows), custom(sizing="equal"))
+
+    def test_retry_sells_keeps_selling_until_filled_or_selected_again(self):
+        days = [TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, MONDAY, "2024-01-09"]
+
+        def rows(last_signal=1):
+            data = [bar(day, B, custom_signal=1 if i else 0) for i, day in enumerate(days)]
+            data += [bar(TUESDAY, A, custom_signal=2), bar(WEDNESDAY, A, custom_signal=0),
+                     bar(THURSDAY, A, price=9, preclose=10, custom_signal=last_signal),
+                     bar(FRIDAY, A, price=8.1, preclose=9, custom_signal=last_signal),
+                     bar(MONDAY, A, price=8, preclose=8.1), bar(days[5], A, price=8, preclose=8)]
+            return dataset(data)
+
+        config = custom(frequency=2)
+        weekly = backtest.run(rows(), {**config, "frequency": "weekly-wed"})
+        self.assertEqual([(t["date"], t["side"], t["code"]) for t in weekly["trades"]], [(WEDNESDAY, "buy", A)])
+        self.assertIn("期末仍有 1 只应卖出的股票没卖掉，按最近已知价格计入净值。", weekly["warnings"])
+        retried = backtest.run(rows(), {**config, "frequency": "weekly-wed", "retry_sells": True})
+        self.assertEqual([(t["date"], t["signal_date"], t["side"], t["code"]) for t in retried["trades"]],
+                         [(WEDNESDAY, TUESDAY, "buy", A), (MONDAY, WEDNESDAY, "sell", A)])
+        self.assertEqual([(u["date"], u["signal_date"], u["reason"]) for u in retried["unfilled"] if u["side"] == "sell"],
+                         [(THURSDAY, WEDNESDAY, "limit_down"), (FRIDAY, WEDNESDAY, "limit_down")])
+        # The proceeds wait for the next rebalance.
+        self.assertEqual((retried["holdings"], retried["curve"][-1]["cash"]), ([], 8_000))
+        self.assertFalse(any("期末仍有" in message for message in retried["warnings"]))
+        # Selected again on Thursday's close: the pending sale is dropped instead of being forced through.
+        again = backtest.run(rows(last_signal=3), {**config, "retry_sells": True})
+        self.assertFalse([t for t in again["trades"] if t["side"] == "sell" and t["date"] <= FRIDAY])
+        with self.assertRaisesRegex(ValueError, "retry_sells"):
+            backtest.run(rows(), custom(retry_sells="false"))
+
+    def test_end_after_the_dataset_is_reported(self):
+        rows = [bar(TUESDAY), bar(WEDNESDAY)]
+        result = backtest.run(dataset(rows), custom(end="2024-06-30"))
+        self.assertEqual(result["end"], WEDNESDAY)
+        self.assertIn(f"结束日期晚于数据最后一天，只算到 {WEDNESDAY}。", result["warnings"])
+        within = backtest.run(dataset(rows), custom(end=WEDNESDAY))["warnings"]
+        self.assertFalse(any("结束日期" in message for message in within))
 
     def test_market_calendar_retains_empty_execution_and_signal_sessions(self):
         data = dataset([bar(day) for day in (TUESDAY, THURSDAY, FRIDAY)])

@@ -14,3 +14,5 @@
 ## 두 번의 과거 시뮬레이션 비교하기
 
 화면에서 `{dataset, config}`를 내보내고 두 개의 복사본을 만드세요. `config.frequency`만 각각 `weekly`와 `monthly`로 바꾸세요. `python3 -m vibe_quant backtest --config local/weekly.json`과 `python3 -m vibe_quant backtest --config local/monthly.json`을 실행하세요. 데이터 세트와 시작일 및 종료일이 일치하는지 먼저 확인하세요. 누적 수익률, 최대 낙폭, 비용, 거래 횟수와 결과가 처음 달라진 날짜를 비교하세요. 매개변수 조정에 사용한 구간은 표본 내 구간으로 표시하세요.
+
+종목을 고르는 요일과 자금 배분도 한 번에 한 항목만 바꿔 같은 방법으로 비교하세요. `config.frequency`에는 `weekly-mon`부터 `weekly-fri`, `config.sizing`에는 `slots` 또는 `picks`를 넣을 수 있습니다. 다섯 요일을 모두 실행해 전부 표로 정리하세요. 가장 좋은 요일만 보고하면 결과를 골라낸 것이 됩니다.

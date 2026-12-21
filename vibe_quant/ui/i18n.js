@@ -108,7 +108,11 @@ const locale = (() => {
     }
     for (const [key, pattern] of formats) {
       const match = pattern.exec(message);
-      if (match) return text(key, ...match.slice(1).map(value => explain(value, depth + 1)));
+      if (match) {
+        // Industry names come from the user's data, so unknown ones are shown as they are.
+        const read = key.startsWith('数据里没有行业') ? value => text(value) : value => explain(value, depth + 1);
+        return text(key, ...match.slice(1).map(read));
+      }
     }
     return text('本机请求失败，请检查输入或重试。');
   }

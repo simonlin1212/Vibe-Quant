@@ -5,6 +5,7 @@
 | 启动本地系统 | `python3 -m vibe_quant ui` · [本地接口](api.md) |
 | 复算社区策略 | `python3 -m vibe_quant backtest --strategy 1 --data demo` · [VQ01 与社区原帖](../strategies/VQ01.md) |
 | 复现调仓频率实验 | [月调仓](../examples/vq03-monthly.json) · [周调仓](../examples/vq03-weekly.json) |
+| 比较周几选股、资金怎么分 | [两组对照实验](lab.md) · [配置项取值](backtest.md) |
 | 请求公开历史数据 | `python3 -m vibe_quant data fetch --codes 000001,600519 --count 360` · [价量组合](../examples/price-volume.json) |
 | 清洗日线、核对回测 | [历史数据](history.md) · [回测口径](backtest.md) |
 | 找一条可以复算的策略 | [按七类查找 41 条策略](../strategies/README.md) |

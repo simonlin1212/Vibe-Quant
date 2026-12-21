@@ -1,6 +1,6 @@
 [简体中文](api.md) · [English](api_en.md) · **한국어**
 
-# Vibe-Quant V1.2 로컬 API
+# Vibe-Quant V1.3 로컬 API
 
 저장소 최상위 폴더에서 Python 3.9 이상으로 명령을 실행하세요.
 
@@ -31,13 +31,15 @@ python3 -m vibe_quant backtest --config strategy.json --data quotes.csv
 
 | 요청 | 입력 | 성공 결과 |
 | --- | --- | --- |
-| `GET /api/state?dataset=demo` | 쿼리 `dataset`, 기본값 `demo` | 제품명과 버전, 데이터 세트 요약, 활성 데이터, 저장한 전략, 팩터와 템플릿 |
+| `GET /api/state?dataset=demo` | 쿼리 `dataset`, 기본값 `demo` | 제품명과 버전, 데이터 세트 요약, 활성 데이터, 저장한 전략, 팩터, 업종 이름과 템플릿 |
 | `GET /api/demo?strategy=1` | 내장 `strategy` 번호 1~41 | 하루치 가상 선별 결과. `source`는 `synthetic` |
 | `GET /api/data.csv?dataset=demo` | 쿼리 `dataset`에 `demo` 또는 로컬 ID | 일봉과 사용 가능한 팩터를 담은 UTF-8 CSV |
 | `POST /api/fetch` | 여섯 자리 종목 코드 배열 `codes`, 거래일 수 `count` 120~640일(기본 360일), 선택 사항인 이전 데이터 세트 ID `previous` | `dataset` 요약 |
 | `POST /api/import` | CSV 본문 `text`, 이름 `name`, 선택 사항인 이전 ID `previous` | `dataset` 요약 |
 | `POST /api/strategy` | 이름 `name`, 설정 객체 `config`, 선택 사항인 `dataset` ID | `id`, `name`, `config`와 함께 저장한 데이터 세트 ID가 포함된 `strategy` |
 | `POST /api/backtest` | `dataset` ID와 설정 객체 `config` | 명령줄과 같은 백테스트 결과 |
+
+`config`에는 `frequency`, `sizing`, `retry_sells`, `industries` 등을 선택해 넣을 수 있습니다. 값은 [백테스트 기준](backtest_ko.md)을 참고하세요. `/api/state`의 `industries`는 현재 데이터 세트에 나온 업종 이름 목록이며 업종 자료가 없으면 빈 목록입니다.
 
 데이터 세트 요약에는 출처, 시작일과 종료일, 행 수, 종목 코드와 정제 보고서가 포함됩니다. 갱신할 때 새 ID를 발급하므로 이전 버전도 재현할 수 있습니다. 데이터와 전략은 기본적으로 `~/.vibe-quant`에 저장합니다. `VIBE_QUANT_HOME`으로 소스 트리 밖의 다른 폴더를 지정할 수 있습니다.
 

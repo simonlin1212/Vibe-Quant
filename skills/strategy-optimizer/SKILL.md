@@ -19,3 +19,5 @@ description: 比较策略不同参数或持仓设置，生成控制变量的量�
 ## 比较两次历史模拟
 
 从网页导出一份 `{dataset, config}`，另存两个副本，仅将 `config.frequency` 分别改为 `weekly`、`monthly`。用 `python3 -m vibe_quant backtest --config local/weekly.json` 与 `python3 -m vibe_quant backtest --config local/monthly.json` 复算。先确认两组同一数据集和首尾日期，再比较累计收益、最大回撤、费用、交易次数及两次结果分化的首日。把调过参数的区间标为样本内。
+
+选股的星期几和资金分配也用同样的办法对照，每次只改一项。`config.frequency` 可填 `weekly-mon` 至 `weekly-fri`，`config.sizing` 可填 `slots` 或 `picks`。五个星期几都跑一遍并全部列出，只报最好的一天属于挑结果。

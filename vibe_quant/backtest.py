@@ -8,11 +8,12 @@ from fractions import Fraction
 from statistics import fmean, pstdev
 
 from . import rules
-from .execution import ADJUSTMENT_WARNING, Portfolio, adjustment_changed, cents, pick, signal_dates
+from .execution import ADJUSTMENT_WARNING, WEEKDAYS, Portfolio, adjustment_changed, cents, pick, signal_dates
 from .indicators import History, number, positive, traded
 
 
 COMPARISONS = {**rules.COMPARISONS, "==": operator.eq, "!=": operator.ne}
+FREQUENCIES = ("daily", "weekly", *WEEKDAYS, "monthly")
 POSITIVES = rules.POSITIVE_SORT_FIELDS | {"open", "high", "low"}
 
 
@@ -55,6 +56,25 @@ def _flag(value, name: str) -> bool:
     return value
 
 
+def _industries(history: History, names) -> list[str]:
+    if not isinstance(names, list) or any(not isinstance(name, str) or not name.strip() for name in names):
+        raise ValueError("industries 须为行业名称列表")
+    names = [name.strip() for name in names]
+    if names:
+        known = set(_industry_names(history))
+        for name in names:
+            if name not in known:
+                raise ValueError(f"数据里没有行业 {name}")
+    return names
+
+
+def _industry_names(history: History) -> list[str]:
+    return sorted({
+        row["industry"].strip() for index in range(len(history.sessions)) for row in history.stock_rows(index)
+        if isinstance(row.get("industry"), str) and row["industry"].strip()
+    })
+
+
 def _custom_specs(history: History, config: dict):
     filters = config.get("filters", [])
     ranks = config.get("ranks", [{"key": "bias20", "direction": "asc", "weight": 1}])
@@ -86,11 +106,13 @@ def _settings(history: History, config: dict) -> dict:
         raise ValueError("template 须为 0 至 41 的整数")
     policy = rules._catalog()[sid - 1] if sid else {}
     frequency = config.get("frequency", _catalog_frequency(policy) if sid else "weekly")
-    if frequency not in ("daily", "weekly", "monthly") and (type(frequency) is not int or frequency <= 0):
-        raise ValueError("frequency 须为 daily、weekly、monthly 或正整数")
+    if frequency not in FREQUENCIES and (type(frequency) is not int or frequency <= 0):
+        raise ValueError("frequency 须为 daily、weekly、weekly-mon 至 weekly-fri、monthly 或正整数")
     if sid:
+        if config.get("industries"):
+            raise ValueError("industries 只适用于 template=0 的自定义策略")
         boards, min_age, exclude_st = policy["boards"], policy["age"], True
-        filters, ranks = [], []
+        filters, ranks, industries = [], [], []
         fields = [key for key in rules.required(sid) if key not in rules.BASE_FIELDS]
     else:
         boards = config.get("boards", ["main", "gem", "star"])
@@ -99,14 +121,19 @@ def _settings(history: History, config: dict) -> dict:
         min_age = _integer(config.get("min_age", 20), "min_age", 0)
         exclude_st = _flag(config.get("exclude_st", True), "exclude_st")
         filters, ranks = _custom_specs(history, config)
+        industries = _industries(history, config.get("industries", []))
         fields = sorted({key for key, _, _ in filters + ranks})
 
+    sizing = config.get("sizing", "slots")
+    if sizing not in ("slots", "picks"):
+        raise ValueError("sizing 须为 slots 或 picks")
     settings = {
-        "template": sid, "boards": boards, "min_age": min_age, "exclude_st": exclude_st,
+        "template": sid, "boards": boards, "industries": industries, "min_age": min_age, "exclude_st": exclude_st,
         "amount_floor": policy.get("amount_floor", 0), "frequency": frequency,
         "slots": _integer(config.get("slots", policy.get("slots", 4)), "slots", 1),
         "keep": _integer(config.get("keep", policy.get("keep", 8)), "keep", 0),
         "reweight": _flag(config.get("reweight", policy.get("reweight", False)), "reweight"),
+        "sizing": sizing, "retry_sells": _flag(config.get("retry_sells", False), "retry_sells"),
         "filters": filters, "ranks": ranks, "fields": fields,
     }
     for key, default in (("capital", policy.get("capital", 100_000)), ("commission", 0.0003),
@@ -171,6 +198,9 @@ def _universe(history: History, index: int, settings: dict) -> list[dict]:
                 raise _Missing("st", f"{row['date']} {row['code']}: 缺少当日 ST 状态{guidance}")
             if row["st"]:
                 continue
+        if settings["industries"]:
+            if _value(history, index, row["code"], "industry").strip() not in settings["industries"]:
+                continue
         pool.append(row)
     if settings["amount_floor"]:
         liquid = []
@@ -196,7 +226,7 @@ def _first_ready(history: History, settings: dict, earliest: int, stop: int) -> 
                 for key in settings["fields"]:
                     _value(history, index, row["code"], key, validate_prices=not settings["template"])
         except _Missing as error:
-            if error.key == "st":
+            if error.key == "st" or settings["industries"] and error.key == "industry":
                 raise
             missing = error
             continue
@@ -249,14 +279,11 @@ def describe(dataset: dict) -> dict:
          "window": spec.window, "description": spec.description}
         for key, spec in history.factors.items()
     ]
-    industry_available = any(
-        isinstance(row.get("industry"), str) and row["industry"].strip()
-        for index in range(len(history.sessions)) for row in history.stock_rows(index)
-    )
+    industries = _industry_names(history)
     templates = []
     for policy in rules._catalog():
         settings = _settings(history, {"template": policy["id"]})
-        missing = {key for key in settings["fields"] if not available.get(key, key == "industry" and industry_available)}
+        missing = {key for key in settings["fields"] if not available.get(key, key == "industry" and bool(industries))}
         ready = False
         if not missing:
             for index in reversed(range(len(history.sessions) - 1)):
@@ -274,7 +301,7 @@ def describe(dataset: dict) -> dict:
             "id": policy["id"], "title": policy["title"], "available": ready,
             "missing": [] if ready else sorted(missing or {"历史选股截面"}),
         })
-    return {"factors": factors, "templates": templates}
+    return {"factors": factors, "industries": industries, "templates": templates}
 
 
 class _Benchmark:
@@ -338,7 +365,7 @@ def _monthly(curve: list[dict]) -> list[dict]:
     return results
 
 
-def _summary(book: Portfolio, curve: list[dict]) -> dict:
+def _summary(book: Portfolio, curve: list[dict], held: list[int]) -> dict:
     initial, final = curve[0]["equity"], curve[-1]["equity"]
     daily = [current["nav"] / prior["nav"] - 1 if prior["nav"] else 0.0 for prior, current in zip(curve, curve[1:])]
     spread = pstdev(daily)
@@ -347,12 +374,22 @@ def _summary(book: Portfolio, curve: list[dict]) -> dict:
         annual = nav ** (252 / len(daily)) - 1
     except OverflowError:
         annual = None
+    drawdown = min(row["drawdown"] for row in curve)
+    equity = {row["date"]: row["equity"] for row in curve}
+    # One-sided: half of buys plus sells over that day's equity, per 252 sessions.
+    # Neither ratio means anything once equity has been wiped out, so both stay empty.
+    solvent = all(row["equity"] > 0 for row in curve[1:])
+    turnover = sum(trade["amount"] / 2 / equity[trade["date"]] for trade in book.trades) if solvent else None
     return {
         "initial": initial, "final": final, "total_return": nav - 1, "annual_return": annual,
-        "max_drawdown": min(row["drawdown"] for row in curve),
+        "max_drawdown": drawdown,
         "sharpe": math.sqrt(252) * fmean(daily) / spread if len(daily) > 1 and spread else None,
         "benchmark_return": curve[-1]["benchmark"] - 1,
         "fees": book.fees / 100, "trade_count": len(book.trades),
+        "calmar": annual / -drawdown if annual is not None and drawdown else None,
+        "annual_turnover": turnover * 252 / len(daily) if solvent else None,
+        "average_holdings": fmean(held),
+        "average_cash": fmean(row["cash"] / row["equity"] for row in curve[1:]) if solvent else None,
     }
 
 
@@ -369,7 +406,8 @@ def run(dataset: dict, config: dict) -> dict:
     capital = book.cash
     curve = [{"date": days[first - 1].isoformat(), "nav": 1.0, "benchmark": 1.0,
               "drawdown": 0.0, "equity": capital / 100, "cash": capital / 100, "initial": True}]
-    positions, holdings = [], []
+    positions, holdings, held = [], [], []
+    rebalances, empty, short = 0, 0, 0
     peak = 1.0
     for index in range(first, stop):
         day = days[index]
@@ -377,20 +415,28 @@ def run(dataset: dict, config: dict) -> dict:
         signal = signal_by_day.get(day)
         pool = _universe(history, index - 1, settings) if signal is not None or benchmark.key == "equal" else []
         overnight = set(book.positions)
+        rebalanced = retried = False
         if signal is not None:
             if any(row["board"] in settings["boards"] and traded(row) for row in history.stock_rows(index - 1)):
                 ranked = _rank(history, index - 1, pool, settings)
                 target = pick(ranked, list(book.positions), settings["slots"], settings["keep"])
                 book.rebalance(day, signal, target, current, previous)
+                rebalanced = True
+                rebalances += 1
+                empty += not target
+                short += 0 < len(target) < settings["slots"]
             else:
                 book.warnings.add("信号日缺整个股票池行情，跳过该次调仓。")
+        if settings["retry_sells"] and not rebalanced:
+            retried = book.retry_sells(day, current, previous)
         equity = book.mark(current, previous, overnight)
+        held.append(len(book.positions))
         nav = equity / capital
         peak = max(nav, peak)
         level = benchmark.advance(index, pool, index == first)
         curve.append({"date": day.isoformat(), "nav": nav, "benchmark": level,
                       "drawdown": nav / peak - 1, "equity": equity / 100, "cash": book.cash / 100})
-        if signal is not None or index == stop - 1:
+        if signal is not None or retried or index == stop - 1:
             holdings = book.holdings(day, equity)
             positions.extend(holdings)
 
@@ -398,11 +444,20 @@ def run(dataset: dict, config: dict) -> dict:
         book.warnings.add("部分交易日的基准缺可靠估值，沿用已有水平。")
     if benchmark.adjusted:
         book.warnings.add(ADJUSTMENT_WARNING)
+    if empty:
+        book.warnings.add(f"{rebalances} 次调仓中有 {empty} 次没有选出股票，这几次没有买入，有旧仓时会尝试清仓。")
+    if short:
+        rest = "资金按选出的只数等分" if settings["sizing"] == "picks" else "空出的名额留作现金"
+        book.warnings.add(f"{rebalances} 次调仓中有 {short} 次选出的股票少于持股数量，{rest}。")
+    if book.pending:
+        book.warnings.add(f"期末仍有 {len(book.pending)} 只应卖出的股票没卖掉，按最近已知价格计入净值。")
+    if "end" in config and _iso_date(config["end"], "end") > days[-1]:
+        book.warnings.add(f"结束日期晚于数据最后一天，只算到 {days[-1].isoformat()}。")
     if not book.trades:
         book.warnings.add("区间内没有模拟成交，可核对筛选结果和未成交原因。")
     return {
         "dataset": dataset.get("id"), "source": dataset.get("source"),
-        "summary": _summary(book, curve), "curve": curve, "trades": book.trades,
+        "summary": _summary(book, curve, held), "curve": curve, "trades": book.trades,
         "unfilled": book.unfilled, "positions": positions, "holdings": holdings,
         "monthly": _monthly(curve), "warnings": sorted(book.warnings),
         "schedule": [{"date": execute.isoformat(), "signal_date": signal.isoformat()} for signal, execute in schedule],

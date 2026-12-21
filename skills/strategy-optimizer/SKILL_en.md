@@ -14,3 +14,5 @@ Read [AGENTS_en.md](../../AGENTS_en.md). Record the hypothesis, the single chang
 ## Compare two historical simulations
 
 Export `{dataset, config}` from the workbench. Save two copies, changing only `config.frequency` to `weekly` and `monthly`. Run `python3 -m vibe_quant backtest --config local/weekly.json` and `python3 -m vibe_quant backtest --config local/monthly.json`. Verify the same dataset and first and last dates. Compare cumulative returns, maximum drawdown, fees, trade counts and the first date the results diverge. Label any interval used to tune parameters as in-sample.
+
+Compare selection weekdays and capital splits the same way, changing one setting at a time. `config.frequency` accepts `weekly-mon` to `weekly-fri`, and `config.sizing` accepts `slots` or `picks`. Run and list all five weekdays. Reporting only the best one is cherry-picking.

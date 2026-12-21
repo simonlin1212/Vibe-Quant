@@ -40,7 +40,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#workspace" aria-label="Vibe-Quant 策略工作台">
-        <svg class="brand-mark" aria-hidden="true"><use href="#brand-v"/></svg><span>Vibe-Quant</span><small>V1.2</small>
+        <svg class="brand-mark" aria-hidden="true"><use href="#brand-v"/></svg><span>Vibe-Quant</span><small>V1.3</small>
       </a>
       <nav class="navigation" aria-label="工作区">
         <button type="button" data-view="data"><svg class="icon"><use href="#i-data"/></svg>数据中心</button>
@@ -91,7 +91,7 @@
           <form id="strategy-form" novalidate>
             <div class="form-section">
               <label class="field"><span>策略来源</span><select name="template" id="template-select"><option value="0">自定义组合</option></select></label>
-              <details id="locked-rules" class="locked-rules" hidden><summary>查看模板规则</summary><ul id="template-rules" class="rule-list"></ul></details>
+              <details id="locked-rules" class="locked-rules" hidden><summary>查看模板默认规则</summary><p class="muted locked-note">这里是模板的默认规则。资金、名额、调仓频率和资金分配以下面的设置为准。</p><ul id="template-rules" class="rule-list"></ul></details>
               <a id="template-community" class="text-action" target="_blank" rel="noopener noreferrer" hidden>打开社区原帖<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
               <p id="template-note" class="notice" hidden></p>
               <div class="fields two dates">
@@ -103,12 +103,13 @@
               <h3>资金与调仓</h3>
               <div class="fields two">
                 <label class="field"><span>初始资金（元）</span><input name="capital" type="number" min="0.01" step="any" required value="100000"></label>
-                <label class="field"><span>调仓频率</span><select name="frequency"><option value="weekly">每周</option><option value="monthly">每月</option><option value="daily">每日</option><option value="custom">自定交易日</option></select></label>
+                <label class="field"><span>调仓频率</span><select name="frequency"><option value="weekly">每周</option><option value="weekly-mon">每周一选股</option><option value="weekly-tue">每周二选股</option><option value="weekly-wed">每周三选股</option><option value="weekly-thu">每周四选股</option><option value="weekly-fri">每周五选股</option><option value="monthly">每月</option><option value="daily">每日</option><option value="custom">自定交易日</option></select></label>
                 <label class="field" id="frequency-custom" hidden><span>调仓间隔（交易日）</span><input name="interval" type="number" min="1" step="1" value="5"></label>
                 <label class="field"><span>持有名额</span><input name="slots" type="number" min="1" step="1" required value="4"></label>
                 <label class="field"><span>保留名次</span><input name="keep" type="number" min="0" step="1" required value="8"></label>
+                <label class="field"><span>资金分配</span><select name="sizing"><option value="slots">按持有名额等分</option><option value="picks">按选出只数等分</option></select></label>
               </div>
-              <label class="check"><input type="checkbox" name="reweight">调仓时重新等权</label>
+              <div class="checks"><label class="check"><input type="checkbox" name="reweight">调仓时重新等权</label><label class="check"><input type="checkbox" name="retry_sells">清仓没卖完的每日接着卖</label></div>
             </div>
             <div id="custom-rules">
               <div class="form-section">
@@ -116,6 +117,7 @@
                 <div class="checks"><label class="check"><input type="checkbox" name="boards" value="main" checked>主板</label><label class="check"><input type="checkbox" name="boards" value="gem" checked>创业板</label><label class="check"><input type="checkbox" name="boards" value="star" checked>科创板</label></div>
                 <label class="check"><input type="checkbox" name="exclude_st" checked>剔除 ST 股票</label>
                 <p id="st-notice" class="notice" hidden></p>
+                <details id="industry-details" class="industry-details" hidden><summary><span>限定行业</span><span id="industry-count" class="small-count"></span></summary><div id="industry-list" class="checks industry-list"></div></details>
                 <label class="field"><span>最短上市交易日数</span><input name="min_age" type="number" min="0" step="1" required value="20"></label>
               </div>
               <details class="form-section form-details">
@@ -233,6 +235,7 @@
       </header>
       <div class="report-grid">
         <div id="report-metrics" class="metric-strip" aria-label="回测结果摘要"></div>
+        <p id="report-extra" class="subtle report-extra" hidden></p>
         <section class="panel chart-panel">
           <div class="panel-head chart-head"><div><h2>净值表现</h2><p id="report-chart-meta" class="subtle"></p></div><div class="toggle" aria-label="图表类型"><button type="button" data-chart-mode="nav" aria-pressed="true">净值</button><button type="button" data-chart-mode="drawdown" aria-pressed="false">回撤</button></div></div>
           <div id="report-chart" class="chart-frame report-chart"></div>
