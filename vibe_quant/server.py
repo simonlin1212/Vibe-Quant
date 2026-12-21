@@ -18,7 +18,6 @@ PACKAGE = Path(__file__).resolve().parent
 MAX_REQUEST = 8 * 1024 * 1024
 MAX_DATASET = 32 * 1024 * 1024
 MAX_CONFIG = 256 * 1024
-POST_URL = "https://www.vibe-quant.com/community/?post={}"
 STATIC = {
     "/": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
@@ -197,7 +196,7 @@ def _state(store, identifier):
         unsupported = [field for field in fields if field not in astock.SUPPORTED]
         templates.append({
             **entry, **item,
-            "url": POST_URL.format(entry["post"]), "required_fields": fields,
+            "url": rules.source_url(entry), "required_fields": fields,
             "can_fetch": not unsupported, "unsupported_fields": unsupported,
         })
     return {
@@ -243,7 +242,7 @@ def _post(store, route, payload):
         if not isinstance(codes, list) or not codes or any(
             not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code) for code in codes
         ):
-            raise RequestError("请提供六位沪深 A 股代码列表。")
+            raise RequestError("请提供六位沪深 A 股或 ETF 代码列表。")
         if type(count) is not int or count < 1:
             raise RequestError("交易日数须为正整数。")
         dataset = history.fetch(codes, count=count, previous=previous)

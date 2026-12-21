@@ -1,6 +1,6 @@
 [简体中文](api.md) · **English** · [한국어](api_ko.md)
 
-# Vibe-Quant V1.3 local API
+# Vibe-Quant V1.4 local API
 
 Run commands from the repository root with Python 3.9 or later.
 
@@ -12,7 +12,7 @@ python3 -m vibe_quant backtest --config exported-strategy.json
 python3 -m vibe_quant backtest --config strategy.json --data quotes.csv
 ```
 
-The default address is `http://127.0.0.1:8765/`. Choose either `--strategy` or `--config`. With a strategy ID from 1 to 41, specify `--data` as `demo`, a local dataset ID or a UTF-8 CSV path. A workbench export contains both `dataset` and `config`. A file with parameters alone requires `--data`. To use an export with a different dataset, check the dates first and pass the parameters alone with the new `--data` value. The shortcut `backtest --data demo` runs strategy 1.
+The default address is `http://127.0.0.1:8765/`. Choose either `--strategy` or `--config`. With a strategy ID from 1 to 42, specify `--data` as `demo`, a local dataset ID or a UTF-8 CSV path. A workbench export contains both `dataset` and `config`. A file with parameters alone requires `--data`. To use an export with a different dataset, check the dates first and pass the parameters alone with the new `--data` value. The shortcut `backtest --data demo` runs strategy 1.
 
 ## Manage historical data from the command line
 
@@ -32,9 +32,9 @@ The workbench and CLI share column names and export UTF-8 CSV with a BOM. Import
 | Request | Input | Success |
 | --- | --- | --- |
 | `GET /api/state?dataset=demo` | Query `dataset`, default `demo` | Product and version, dataset summaries, active data, saved strategies, factors, industry names and templates |
-| `GET /api/demo?strategy=1` | Built-in `strategy` ID, 1 to 41 | One synthetic daily screen with `source` set to `synthetic` |
+| `GET /api/demo?strategy=1` | Built-in `strategy` ID, 1 to 42 | One synthetic daily screen with `source` set to `synthetic` |
 | `GET /api/data.csv?dataset=demo` | Query `dataset` with `demo` or a local ID | Daily bars and available factors as UTF-8 CSV |
-| `POST /api/fetch` | `codes` array of six-digit tickers, `count` of 120–640 trading days (default 360), optional `previous` dataset ID | `dataset` summary |
+| `POST /api/fetch` | `codes` array of six-digit stock or ETF tickers, `count` of 120–640 trading days (default 360, up to 3,200 when every code is an ETF), optional `previous` dataset ID | `dataset` summary |
 | `POST /api/import` | CSV `text`, dataset `name` and optional `previous` ID | `dataset` summary |
 | `POST /api/strategy` | `name`, `config` object and optional `dataset` ID | `strategy` with `id`, `name`, `config` and the dataset ID saved with it |
 | `POST /api/backtest` | `dataset` ID and `config` object | Same backtest result as the CLI |

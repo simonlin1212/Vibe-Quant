@@ -1,6 +1,6 @@
 [简体中文](AGENTS.md) · **English** · [한국어](AGENTS_ko.md)
 
-# Vibe-Quant V1.3 research assistant
+# Vibe-Quant V1.4 research assistant
 
 Run commands from the repository root with Python 3.9 or later. On Windows, replace `python3` with `py -3`. Vibe-Quant needs no API key or third-party packages. Respond in the user's language. Keep command names, field names and stock codes unchanged.
 

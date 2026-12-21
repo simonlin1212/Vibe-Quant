@@ -2,7 +2,7 @@
 
 # Public daily A-share data
 
-`fetch` takes a list of Shanghai and Shenzhen A-share tickers and retrieves their latest confirmed common close. Use `show` first to check the fields and whether direct retrieval is supported. These tickers illustrate the command only.
+`fetch` takes a list of Shanghai and Shenzhen A-share tickers and retrieves their latest confirmed common close. It does not cover ETFs. Use `data fetch` to download [daily history](history_en.md) for them. Use `show` first to check the fields and whether direct retrieval is supported. These tickers illustrate the command only.
 
 ```bash
 mkdir -p local

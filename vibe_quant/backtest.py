@@ -8,7 +8,11 @@ from fractions import Fraction
 from statistics import fmean, pstdev
 
 from . import rules
-from .execution import ADJUSTMENT_WARNING, WEEKDAYS, Portfolio, adjustment_changed, cents, pick, signal_dates
+from .allocation import epo_weights
+from .execution import (
+    ADJUSTMENT_WARNING, WEEKDAYS, Portfolio, adjustment_changed, cents, pick, share_change, signal_dates,
+)
+from .history import _is_fund
 from .indicators import History, number, positive, traded
 
 
@@ -102,43 +106,57 @@ def _settings(history: History, config: dict) -> dict:
     if not isinstance(config, dict):
         raise ValueError("回测配置须为对象")
     sid = config.get("template", 0)
-    if type(sid) is not int or not 0 <= sid <= 41:
-        raise ValueError("template 须为 0 至 41 的整数")
+    if type(sid) is not int or not 0 <= sid <= 42:
+        raise ValueError("template 须为 0 至 42 的整数")
     policy = rules._catalog()[sid - 1] if sid else {}
+    fixed = {"codes", "min_pool"}
+    if policy.get("codes"):
+        fixed |= {"boards", "min_age", "exclude_st", "filters", "ranks"}
+    if fixed & config.keys():
+        raise ValueError(f"{'、'.join(sorted(fixed & config.keys()))} 由内置策略固定，不能在回测配置里改")
     frequency = config.get("frequency", _catalog_frequency(policy) if sid else "weekly")
     if frequency not in FREQUENCIES and (type(frequency) is not int or frequency <= 0):
         raise ValueError("frequency 须为 daily、weekly、weekly-mon 至 weekly-fri、monthly 或正整数")
     if sid:
         if config.get("industries"):
             raise ValueError("industries 只适用于 template=0 的自定义策略")
-        boards, min_age, exclude_st = policy["boards"], policy["age"], True
+        boards, min_age, exclude_st = policy["boards"], policy["age"], policy["boards"] != ["etf"]
         filters, ranks, industries = [], [], []
         fields = [key for key in rules.required(sid) if key not in rules.BASE_FIELDS]
     else:
         boards = config.get("boards", ["main", "gem", "star"])
-        if not isinstance(boards, list) or not boards or any(board not in ("main", "gem", "star") for board in boards):
-            raise ValueError("boards 须列出至少一个有效板块")
+        if boards != ["etf"] and (not isinstance(boards, list) or not boards
+                                  or any(board not in ("main", "gem", "star") for board in boards)):
+            raise ValueError("boards 须列出至少一个有效板块，ETF 不能和股票板块放在一起")
         min_age = _integer(config.get("min_age", 20), "min_age", 0)
-        exclude_st = _flag(config.get("exclude_st", True), "exclude_st")
+        exclude_st = _flag(config.get("exclude_st", True), "exclude_st") and boards != ["etf"]
         filters, ranks = _custom_specs(history, config)
+        if boards == ["etf"] and config.get("industries"):
+            raise ValueError("industries 只适用于股票，ETF 没有行业分类")
         industries = _industries(history, config.get("industries", []))
         fields = sorted({key for key, _, _ in filters + ranks})
 
-    sizing = config.get("sizing", "slots")
-    if sizing not in ("slots", "picks"):
-        raise ValueError("sizing 须为 slots 或 picks")
+    etf = boards == ["etf"]
+    sizing = config.get("sizing", policy.get("sizing", "slots"))
+    if sizing not in ("slots", "picks", "epo"):
+        raise ValueError("sizing 须为 slots、picks 或 epo")
+    if sizing == "epo" and not etf:
+        raise ValueError("sizing=epo 只适用于 ETF 策略")
     settings = {
         "template": sid, "boards": boards, "industries": industries, "min_age": min_age, "exclude_st": exclude_st,
+        "etf": etf, "codes": policy.get("codes", []), "min_pool": policy.get("min_pool", 1),
         "amount_floor": policy.get("amount_floor", 0), "frequency": frequency,
         "slots": _integer(config.get("slots", policy.get("slots", 4)), "slots", 1),
         "keep": _integer(config.get("keep", policy.get("keep", 8)), "keep", 0),
-        "reweight": _flag(config.get("reweight", policy.get("reweight", False)), "reweight"),
+        "reweight": _flag(config.get("reweight", policy.get("reweight", sizing == "epo")), "reweight"),
         "sizing": sizing, "retry_sells": _flag(config.get("retry_sells", False), "retry_sells"),
         "filters": filters, "ranks": ranks, "fields": fields,
     }
-    for key, default in (("capital", policy.get("capital", 100_000)), ("commission", 0.0003),
-                         ("min_fee", 5), ("stamp", 0.0005), ("slippage", 0.0005)):
-        value = number(config.get(key, default))
+    if sizing == "epo" and not settings["reweight"]:
+        raise ValueError("sizing=epo 每次都按新仓位调整，reweight 须为 true")
+    for key, default in (("capital", 100_000), ("commission", 0.0003), ("min_fee", 5),
+                         ("stamp", 0 if etf else 0.0005), ("slippage", 0.0005)):
+        value = number(config.get(key, policy.get(key, default)))
         if value is None or value < 0 or (key in ("commission", "stamp", "slippage") and value >= 1):
             raise ValueError(f"{key} 须为有效的非负数，费率与滑点须小于 1")
         settings[key] = value
@@ -187,10 +205,17 @@ def _value(history: History, index: int, code: str, key: str, *, validate_prices
     raise _Missing(key, f"{history.sessions[index]} {code}: 缺少可用因子 {key}{note}")
 
 
+def _listed_rows(history: History, index: int, settings: dict) -> list[dict]:
+    """One session's rows of the configured pool, suspended ones included."""
+    fixed = set() if history.synthetic else set(settings["codes"])
+    return [row for row in history.stock_rows(index)
+            if row["board"] in settings["boards"] and (not fixed or row["code"] in fixed)]
+
+
 def _universe(history: History, index: int, settings: dict) -> list[dict]:
     pool = []
-    for row in history.stock_rows(index):
-        if row["board"] not in settings["boards"] or not traded(row) or row["age"] < settings["min_age"]:
+    for row in _listed_rows(history, index, settings):
+        if not traded(row) or row["age"] < settings["min_age"]:
             continue
         if settings["exclude_st"]:
             if row.get("st") is None:
@@ -214,17 +239,44 @@ def _universe(history: History, index: int, settings: dict) -> list[dict]:
     return pool
 
 
+def _factor_values(history: History, index: int, pool: list[dict], settings: dict) -> dict[str, dict]:
+    """Read the factors a strategy needs. A fund too young for them is left out, a stock stops the run."""
+    values, missing = {}, None
+    for row in pool:
+        code = row["code"]
+        try:
+            values[code] = {key: _value(history, index, code, key, validate_prices=not settings["template"])
+                            for key in settings["fields"]}
+        except _Missing as error:
+            if not settings["etf"]:
+                raise
+            missing = error
+    if missing is not None and not values:
+        raise missing
+    return values
+
+
+def _enough_listed(history: History, index: int, settings: dict) -> bool:
+    """Count the pool's funds listed by this session. A suspended fund has no price that day but is still listed."""
+    if settings["min_pool"] <= 1:
+        return True
+    listed = set()
+    for past in range(index, -1, -1):
+        listed.update(row["code"] for row in _listed_rows(history, past, settings))
+        if len(listed) >= settings["min_pool"]:
+            return True
+    return False
+
+
 def _first_ready(history: History, settings: dict, earliest: int, stop: int) -> int:
     missing = None
     for first in range(earliest, stop):
         index = first - 1
         try:
             pool = _universe(history, index, settings)
-            if not pool:
+            if not pool or not _enough_listed(history, index, settings):
                 continue
-            for row in pool:
-                for key in settings["fields"]:
-                    _value(history, index, row["code"], key, validate_prices=not settings["template"])
+            _factor_values(history, index, pool, settings)
         except _Missing as error:
             if error.key == "st" or settings["industries"] and error.key == "industry":
                 raise
@@ -237,19 +289,14 @@ def _first_ready(history: History, settings: dict, earliest: int, stop: int) -> 
 
 
 def _rank(history: History, index: int, pool: list[dict], settings: dict) -> list[str]:
+    values = _factor_values(history, index, pool, settings)
     if settings["template"]:
-        rows = [
-            {**row, **{key: _value(history, index, row["code"], key) for key in settings["fields"]}}
-            for row in pool
-        ]
+        rows = [{**row, **values[row["code"]]} for row in pool if row["code"] in values]
         _, _, _, ranked, _ = rules._rank_snapshot(settings["template"], rows, synthetic=history.synthetic)
         return [stock.code for stock in ranked]
 
     scores = {}
-    values = {}
-    for row in pool:
-        code = row["code"]
-        values[code] = {key: _value(history, index, code, key, validate_prices=True) for key in settings["fields"]}
+    for code in values:
         if all(COMPARISONS[op](values[code][key], threshold) for key, op, threshold in settings["filters"]):
             scores[code] = 0.0
     if scores and settings["ranks"]:
@@ -289,7 +336,7 @@ def describe(dataset: dict) -> dict:
             for index in reversed(range(len(history.sessions) - 1)):
                 try:
                     pool = _universe(history, index, settings)
-                    if pool:
+                    if pool and _enough_listed(history, index, settings):
                         _rank(history, index, pool, settings)
                         ready = True
                         break
@@ -308,11 +355,20 @@ class _Benchmark:
     def __init__(self, history: History, key: str):
         self.history = history
         self.key = key
+        # Datasets saved before V1.4 list an ETF benchmark as a main-board stock.
+        self.fund = not history.synthetic and _is_fund(key)
         self.level = 1.0
         self.last_close = None
         self.last_bar = None
         self.missing = False
         self.adjusted = False
+
+    def _change(self, previous, current: dict) -> float:
+        """Shares one earlier share has become: ETFs follow splits and dividends, stocks only get a warning."""
+        if self.fund or current.get("board") == "etf":
+            return share_change(previous, current)
+        self.adjusted |= adjustment_changed(previous, current, "close")
+        return 1.0
 
     def advance(self, index: int, pool: list[dict], first: bool) -> float:
         if self.key == "equal":
@@ -323,14 +379,14 @@ class _Benchmark:
                     returns.append(0.0)
                     self.missing = True
                     continue
-                self.adjusted |= adjustment_changed(previous, current, "close")
+                change = self._change(previous, current)
                 baseline = positive(current.get("open")) if first else positive(previous.get("close"))
                 close = positive(current.get("close"))
                 if baseline is None or close is None:
                     returns.append(0.0)
                     self.missing = True
                 else:
-                    returns.append(close / baseline - 1)
+                    returns.append(close / baseline * (1 if first else change) - 1)
             if returns:
                 self.level *= 1 + fmean(returns)
             return self.level
@@ -344,10 +400,10 @@ class _Benchmark:
             self.missing = True
             return self.level
         prior = self.last_bar if self.last_bar is not None else self.history.row(index - 1, self.key)
-        self.adjusted |= adjustment_changed(prior, row, "close")
+        change = self._change(prior, row)
         baseline = self.last_close if self.last_close is not None else positive(row.get("open"))
         if baseline is not None:
-            self.level *= close / baseline
+            self.level *= close / baseline * (change if self.last_close is not None else 1)
         else:
             self.missing = True
         self.last_close = close
@@ -385,12 +441,16 @@ def _summary(book: Portfolio, curve: list[dict], held: list[int]) -> dict:
         "max_drawdown": drawdown,
         "sharpe": math.sqrt(252) * fmean(daily) / spread if len(daily) > 1 and spread else None,
         "benchmark_return": curve[-1]["benchmark"] - 1,
-        "fees": book.fees / 100, "trade_count": len(book.trades),
+        "fees": book.fees / book.unit, "trade_count": len(book.trades),
         "calmar": annual / -drawdown if annual is not None and drawdown else None,
         "annual_turnover": turnover * 252 / len(daily) if solvent else None,
         "average_holdings": fmean(held),
         "average_cash": fmean(row["cash"] / row["equity"] for row in curve[1:]) if solvent else None,
     }
+
+
+def _traded_rows(history: History, index: int) -> dict[str, dict]:
+    return {row["code"]: row for row in history.by_date[history.sessions[index]].values() if traded(row)}
 
 
 def run(dataset: dict, config: dict) -> dict:
@@ -405,28 +465,52 @@ def run(dataset: dict, config: dict) -> dict:
     benchmark = _Benchmark(history, settings["benchmark"])
     capital = book.cash
     curve = [{"date": days[first - 1].isoformat(), "nav": 1.0, "benchmark": 1.0,
-              "drawdown": 0.0, "equity": capital / 100, "cash": capital / 100, "initial": True}]
-    positions, holdings, held = [], [], []
-    rebalances, empty, short = 0, 0, 0
+              "drawdown": 0.0, "equity": capital / book.unit, "cash": capital / book.unit, "initial": True}]
+    positions, holdings, held, sized = [], [], [], {}
+    rebalances, empty, short, waiting, unready, missing = 0, 0, 0, 0, 0, None
+    latest = {}
+    if book.etf:
+        for index in range(first - 1):
+            latest.update(_traded_rows(history, index))
     peak = 1.0
     for index in range(first, stop):
         day = days[index]
         previous, current = history.by_date[days[index - 1]], history.by_date[day]
+        if book.etf:
+            # A fund may skip sessions around a split, so it is compared with the last day it traded.
+            latest.update(_traded_rows(history, index - 1))
+            previous = latest
+            book.adjust_shares(current, latest)
         signal = signal_by_day.get(day)
         pool = _universe(history, index - 1, settings) if signal is not None or benchmark.key == "equal" else []
         overnight = set(book.positions)
         rebalanced = retried = False
         if signal is not None:
-            if any(row["board"] in settings["boards"] and traded(row) for row in history.stock_rows(index - 1)):
-                ranked = _rank(history, index - 1, pool, settings)
-                target = pick(ranked, list(book.positions), settings["slots"], settings["keep"])
-                book.rebalance(day, signal, target, current, previous)
-                rebalanced = True
-                rebalances += 1
-                empty += not target
-                short += 0 < len(target) < settings["slots"]
+            ranked = None
+            if not rebalances and not _enough_listed(history, index - 1, settings):
+                waiting += 1
+            elif any(traded(row) for row in _listed_rows(history, index - 1, settings)):
+                try:
+                    ranked = _rank(history, index - 1, pool, settings)
+                except _Missing as error:
+                    # Until the first purchase, funds too young to be ranked only postpone the start.
+                    if not book.etf or rebalances:
+                        raise
+                    unready, missing = unready + 1, error
             else:
                 book.warnings.add("信号日缺整个股票池行情，跳过该次调仓。")
+            if ranked is not None:
+                target = pick(ranked, list(book.positions), settings["slots"], settings["keep"])
+                if settings["sizing"] == "epo":
+                    weights = sized[day] = epo_weights(history, index - 1, target)
+                    book.allocate(day, signal, weights, current, previous)
+                    empty += not weights
+                else:
+                    book.rebalance(day, signal, target, current, previous)
+                    empty += not target
+                rebalanced = True
+                rebalances += 1
+                short += 0 < len(target) < settings["slots"]
         if settings["retry_sells"] and not rebalanced:
             retried = book.retry_sells(day, current, previous)
         equity = book.mark(current, previous, overnight)
@@ -435,22 +519,30 @@ def run(dataset: dict, config: dict) -> dict:
         peak = max(nav, peak)
         level = benchmark.advance(index, pool, index == first)
         curve.append({"date": day.isoformat(), "nav": nav, "benchmark": level,
-                      "drawdown": nav / peak - 1, "equity": equity / 100, "cash": book.cash / 100})
+                      "drawdown": nav / peak - 1, "equity": equity / book.unit, "cash": book.cash / book.unit})
         if signal is not None or retried or index == stop - 1:
             holdings = book.holdings(day, equity)
             positions.extend(holdings)
 
+    if missing is not None and not rebalances:
+        raise missing
     if benchmark.missing:
         book.warnings.add("部分交易日的基准缺可靠估值，沿用已有水平。")
     if benchmark.adjusted:
         book.warnings.add(ADJUSTMENT_WARNING)
+    kind = " ETF " if book.etf else "股票"
+    if waiting:
+        book.warnings.add(f"已上市的 ETF 不足 {settings['min_pool']} 只，前 {waiting} 次调仓没有进行。")
+    if unready:
+        book.warnings.add(f"有 {unready} 次调仓时没有一只 ETF 的数据够算排序，没有进行。")
     if empty:
-        book.warnings.add(f"{rebalances} 次调仓中有 {empty} 次没有选出股票，这几次没有买入，有旧仓时会尝试清仓。")
+        book.warnings.add(f"{rebalances} 次调仓中有 {empty} 次没有选出{kind.rstrip()}，这几次没有买入，有旧仓时会尝试清仓。")
     if short:
-        rest = "资金按选出的只数等分" if settings["sizing"] == "picks" else "空出的名额留作现金"
-        book.warnings.add(f"{rebalances} 次调仓中有 {short} 次选出的股票少于持股数量，{rest}。")
+        rest = {"slots": "空出的名额留作现金", "picks": "资金按选出的只数等分",
+                "epo": "资金按算出的仓位分给选出的几只"}[settings["sizing"]]
+        book.warnings.add(f"{rebalances} 次调仓中有 {short} 次选出的{kind}少于持股数量，{rest}。")
     if book.pending:
-        book.warnings.add(f"期末仍有 {len(book.pending)} 只应卖出的股票没卖掉，按最近已知价格计入净值。")
+        book.warnings.add(f"期末仍有 {len(book.pending)} 只应卖出的{kind}没卖掉，按最近已知价格计入净值。")
     if "end" in config and _iso_date(config["end"], "end") > days[-1]:
         book.warnings.add(f"结束日期晚于数据最后一天，只算到 {days[-1].isoformat()}。")
     if not book.trades:
@@ -460,6 +552,7 @@ def run(dataset: dict, config: dict) -> dict:
         "summary": _summary(book, curve, held), "curve": curve, "trades": book.trades,
         "unfilled": book.unfilled, "positions": positions, "holdings": holdings,
         "monthly": _monthly(curve), "warnings": sorted(book.warnings),
-        "schedule": [{"date": execute.isoformat(), "signal_date": signal.isoformat()} for signal, execute in schedule],
+        "schedule": [{"date": execute.isoformat(), "signal_date": signal.isoformat(),
+                      **({"weights": sized[execute]} if execute in sized else {})} for signal, execute in schedule],
         "start": days[first].isoformat(), "end": days[stop - 1].isoformat(),
     }

@@ -1,10 +1,29 @@
-"""构造可复现的合成 A 股风格单日样本。"""
+"""构造可复现的合成 A 股和 ETF 风格单日样本。"""
 
 SYNTHETIC_PREFIX = "99"
 
 
+def _fund_rows(fields):
+    """13 条合成 ETF 记录，给只看趋势强度的 ETF 策略用。"""
+    rows = []
+    for index in range(13):
+        row = {
+            "code": f"{SYNTHETIC_PREFIX}8{index + 1:03d}",
+            "date": "2025-06-30",
+            "board": "etf",
+            "volume": 0 if index == 9 else 30_000_000 + 2_500_000 * index,
+            "age": 420 + 35 * index,
+            "amount20": 90_000_000 + 7_500_000 * index,
+            "trend34": ((index * 7) % 13 - 5) / 10,
+        }
+        rows.append({field: row[field] for field in fields})
+    return rows
+
+
 def demo_rows(fields):
-    """返回所需字段的 180 条合成记录，代码使用 99 前缀。"""
+    """返回所需字段的合成记录：股票策略 180 条，ETF 策略 13 条。代码使用 99 前缀。"""
+    if "trend34" in fields:
+        return _fund_rows(fields)
     rows = []
     for index in range(180):
         peer_rank = index // 6

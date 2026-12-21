@@ -89,7 +89,7 @@ class ScreeningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "strategy id"):
             required(True)
         with self.assertRaisesRegex(ValueError, "strategy id"):
-            screen(42, [])
+            screen(43, [])
         with self.assertRaisesRegex(ValueError, "held codes"):
             screen(2, [], held=["000001", "000001"])
 

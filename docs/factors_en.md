@@ -2,15 +2,16 @@
 
 # Fields for a single-day stock screen
 
-`vibe_quant.rules.required(strategy_id)` lists required fields. `screen(strategy_id, rows, held=(), synthetic=False)` applies public strategy 1 through 41 to one session's closing snapshot. Pass existing positions as codes in `held`. Real rows and holdings must use supported Shanghai or Shenzhen A-share codes. For synthetic data, explicitly set `synthetic=True` and use six-digit codes beginning with `99` throughout. Use only financial statements, dividends and classifications already public on the snapshot date. End all lookbacks on that date.
+`vibe_quant.rules.required(strategy_id)` lists required fields. `screen(strategy_id, rows, held=(), synthetic=False)` applies public strategy 1 through 42 to one session's closing snapshot. Pass existing positions as codes in `held`. Real rows and holdings must use supported Shanghai or Shenzhen A-share codes. For synthetic data, explicitly set `synthetic=True` and use six-digit codes beginning with `99` throughout. Use only financial statements, dividends and classifications already public on the snapshot date. End all lookbacks on that date.
 
 | Fields | Definition |
 | --- | --- |
 | `code`, `date` | Six-digit string such as `000001` and session date `YYYY-MM-DD`. All rows share one date and each code appears once. Use past weekdays or today from 15:31 UTC+08:00. Check weekday holidays against the exchange calendar. |
-| `board`, `st`, `volume`, `age` | `main` for Main Board, `gem` for ChiNext and `star` for STAR Market. Match real ticker prefixes to the board. At the snapshot date, `st` is Boolean, `volume` is shares traded and `age` counts trading days since listing. Exclude zero volume. |
+| `board`, `st`, `volume`, `age` | `main` for Main Board, `gem` for ChiNext, `star` for STAR Market and `etf` for exchange-traded funds. Match real ticker prefixes to the board. At the snapshot date, `st` is Boolean and optional for ETFs, `volume` is shares traded and `age` counts trading days since listing. Exclude zero volume. |
 | `amount20` | Mean daily traded value in CNY over 20 sessions. Required only for strategies with a traded-value threshold. |
 | `close`, `cap`, `float_cap`, `float_shares` | Unadjusted closing price in CNY, total and tradable market cap in units of 100 million CNY, and tradable shares in units of 100 million shares. Prices and caps used in ranking must be positive. |
 | `bias20`, `ret60`, `range40` | Close divided by its 20-day mean on the same basis minus 1, 60-day adjusted close return, and highest divided by lowest adjusted price over 40 sessions. All are ratios. |
+| `trend34` | 34-day trend strength. Regress the log of the last 34 adjusted closes on the day number to get slope b and R². The value is (e^(b × 250) − 1) × R². |
 | `change` | Daily change in percent. `9` means `9%`. |
 | `vol20`, `vol60`, `vol120`, `vol240`, `vol250` | Population standard deviation of daily adjusted returns as fractions over the indicated number of sessions. |
 | `vol500_5` | Population standard deviation of 500 rolling 5-day adjusted returns, expressed as a fraction. |
@@ -28,4 +29,4 @@ Check board, ST, volume, listing age and any traded-value threshold first. Stock
 
 Strategy 29 computes ascending percentile ranks and population z-scores in the universe. Set z-scores to zero if the standard deviation is zero. Strategy 31 computes ascending percentiles within industry before applying its earnings filter. Divide the average tied rank by the sample size. After filtering, equal-weight composites average the percentile ranks in each factor's preferred direction. At both shortlist and final selection, break score ties by ascending ticker.
 
-`pool_size` counts stocks passing the basic filters. `eligible` counts those remaining after all filters and shortlists. Retain eligible holdings within rank `keep`, then fill by current rank. Unused slots become `cash_slots`. `selected` follows final rank, with higher `score` first. `retained` identifies retained holdings. `factors` contains inputs and intermediate ranks. `dropped_held` lists prior holdings omitted from the selection. `rebalance` and `reweight` describe the original schedule and weight resets. The output describes one session.
+`pool_size` counts stocks passing the basic filters. `eligible` counts those remaining after all filters and shortlists. Retain eligible holdings within rank `keep`, then fill by current rank. Unused slots become `cash_slots`. `selected` follows final rank, with higher `score` first. `retained` identifies retained holdings. `factors` contains inputs and intermediate ranks. `dropped_held` lists prior holdings omitted from the selection. `rebalance` and `reweight` describe the original schedule and weight resets. VQ42 adds `sizing_note`, which explains that a single day only gives the ranking and that position sizes need a backtest on daily history. The output describes one session.

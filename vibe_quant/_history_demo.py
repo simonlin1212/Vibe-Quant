@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 
 _STOCKS = 30
+_FUNDS = 8
 _SESSIONS = 780
 _COMPANY_SCALE = {14: 5.0, 25: 7.0}
 _TURNAROUND = 11
@@ -104,4 +105,34 @@ def demo_rows():
             row.update(sales_growth242=_growth(revenue, lag[0]), profit_growth242=_growth(profit, lag[1]),
                        ocf_growth242=_growth(ocf, lag[2]))
             rows.append(row)
+    return rows + _fund_rows()
+
+
+def _fund_rows():
+    # A separate generator keeps every stock bar the same with or without the funds.
+    rng = random.Random(20261221)
+    previous = [round(0.85 + index * 0.23, 3) for index in range(_FUNDS)]
+    anchors = previous[:]
+    rows = []
+    for tick, day in enumerate(_sessions()):
+        market_change = 0.0008 * math.sin(tick / 55) + rng.gauss(0, 0.003)
+        for index in range(_FUNDS):
+            preclose = previous[index]
+            down, up = round(preclose * 0.9, 3), round(preclose * 1.1, 3)
+            opening = _bounded(round(preclose * (1 + rng.gauss(0, 0.004)), 3), down, up)
+            drag = 0.004 * math.log(anchors[index] / preclose)
+            tilt = 0.0026 * math.sin(tick / 38 + index * 1.7) + 0.0001 * index
+            change = market_change * (0.3 + 0.2 * (index % 5)) + tilt + drag + rng.gauss(0, 0.006 + 0.0015 * (index % 4))
+            close = _bounded(round(preclose * (1 + change), 3), down, up)
+            high = _bounded(round(max(opening, close) * (1 + abs(rng.gauss(0, 0.004))), 3), close, up)
+            low = _bounded(round(min(opening, close) * (1 - abs(rng.gauss(0, 0.004))), 3), down, close)
+            previous[index] = close
+            volume = round((9e6 + 2.4e6 * index) * math.exp(rng.gauss(0, 0.35)) / 100) * 100
+            rows.append({
+                "code": f"998{index + 1:03d}", "date": day, "board": "etf", "st": False,
+                "open": opening, "high": high, "low": low, "close": close, "preclose": preclose,
+                "adj_open": opening, "adj_high": high, "adj_low": low, "adj_close": close,
+                "limit_up": up, "limit_down": down, "volume": volume, "amount": round(volume * (opening + close) / 2, 2),
+                "age": 90 + index * 40 + tick, "change": (close / preclose - 1) * 100,
+            })
     return rows

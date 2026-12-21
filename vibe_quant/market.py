@@ -30,11 +30,11 @@ _DAILY_COOLDOWN = 120
 _daily_unavailable_until = {}
 
 
-def _get(url, params=None, *, timeout=12, limit=1_000_000):
+def _get(url, params=None, *, timeout=12, limit=1_000_000, headers=None):
     if params:
         url += "?" + urlencode(params)
     try:
-        request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        request = Request(url, headers={"User-Agent": "Mozilla/5.0", **(headers or {})})
         with urlopen(request, timeout=timeout) as response:
             data = response.read(limit + 1)
     except HTTPError as exc:
@@ -150,20 +150,23 @@ class Bar:
     amount: Optional[float] = None
 
 
-def daily(symbol, count, *, adjusted=False):
+def daily(symbol, count, *, adjusted=False, until=None):
+    """Return up to count bars, ending at the latest one or at until, where an empty list means no older bars."""
     if type(adjusted) is bool:
         adjustment = "qfq" if adjusted else ""
     elif adjusted in {"qfq", "hfq"}:
         adjustment = adjusted
     else:
         raise ValueError("日线复权方式须为未复权、qfq 或 hfq")
-    data = _daily_json({"param": f"{symbol},day,,,{count},{adjustment}"})
+    data = _daily_json({"param": f"{symbol},day,,{until or ''},{count},{adjustment}"})
     nodes = data.get("data")
     node = nodes.get(symbol) if isinstance(nodes, dict) else None
     if data.get("code") != 0 or not isinstance(node, dict):
         raise RuntimeError(f"腾讯日线缺少 {symbol}")
     # A stock without an adjustment in the window may only have the day key.
     prices = node.get(adjustment + "day", node.get("day"))
+    if prices == [] and until is not None:
+        return []
     if not isinstance(prices, list) or not 1 <= len(prices) <= count:
         adjustment_name = {"": "原始", "qfq": "前复权", "hfq": "后复权"}[adjustment]
         raise RuntimeError(f"腾讯{adjustment_name}日线 {symbol} 数量异常")
@@ -185,6 +188,22 @@ def daily(symbol, count, *, adjusted=False):
                   else round(number(entry[8], f"{symbol} {day} 日线成交额") * 10_000, 2))
         bars.append(Bar(day, close, high, low, shares(entry[5], symbol), open_, amount))
     return bars
+
+
+def fund_events(symbol):
+    """Return (date, cumulative split ratio, cumulative dividends) of an exchange-traded fund, oldest first (Sina)."""
+    url = f"https://finance.sina.com.cn/realstock/company/{symbol}/hfq.js"
+    text = _get(url, headers={"Referer": "https://finance.sina.com.cn/"}).decode("utf-8", "replace")
+    try:
+        data, _ = json.JSONDecoder().raw_decode(text, text.index("{"))
+        events = sorted((date.fromisoformat(item["d"]), number(item["s"], "split"), number(item["u"], "dividend"))
+                        for item in data["data"])
+        days = [day for day, _, _ in events]
+        if not events or len(set(days)) != len(days) or any(split <= 0 for _, split, _ in events):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+        raise RuntimeError(f"新浪 {symbol} 的折算和分红记录格式异常") from exc
+    return events
 
 
 def exchange_open_days(month):

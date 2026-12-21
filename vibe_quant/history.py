@@ -12,9 +12,12 @@ from io import StringIO
 
 from . import market
 from ._history_demo import demo_rows
-from .astock import _AFTER_HOURS_CLOSE, _BENCHMARK, _CHINA_TIME, _stock
+from .astock import _AFTER_HOURS_CLOSE, _BENCHMARK, _CHINA_TIME, _security
+from .execution import _half_unit, share_change
 
 
+_PAGE = 640
+_FUND_BARS = 3200
 _RAW_PRICES = ("open", "high", "low", "close")
 _ADJ_PRICES = ("adj_open", "adj_high", "adj_low", "adj_close")
 _PRICES = frozenset(_RAW_PRICES + _ADJ_PRICES + ("preclose", "limit_up", "limit_down"))
@@ -23,8 +26,14 @@ _FACTORS = frozenset({
     "float_shares", "gross_margin", "liabilities", "net_margin", "ocf_growth242", "ocf_margin", "ocf_ttm",
     "pb", "pcf", "pe", "profit_growth242", "profit_ttm", "profit_yoy", "ps", "pv_corr60", "q_profit_yoy",
     "q_sales_yoy", "range40", "ret60", "roe", "sales_growth242", "sales_yoy", "turn", "turn20", "turn250",
-    "turn_corr20", "turn_lag7", "turn_std20", "vol20", "vol60", "vol120", "vol240", "vol250", "vol500_5",
+    "trend34", "turn_corr20", "turn_lag7", "turn_std20", "vol20", "vol60", "vol120", "vol240", "vol250", "vol500_5",
     "volume15",
+})
+_STOCK_ONLY = frozenset({
+    "st", "industry", "assets", "cap", "div_yield", "float_cap", "float_shares", "gross_margin", "liabilities",
+    "net_margin", "ocf_growth242", "ocf_margin", "ocf_ttm", "pb", "pcf", "pe", "profit_growth242", "profit_ttm",
+    "profit_yoy", "ps", "q_profit_yoy", "q_sales_yoy", "roe", "sales_growth242", "sales_yoy", "turn", "turn20",
+    "turn250", "turn_corr20", "turn_lag7", "turn_std20",
 })
 _BOOL_FIELDS = {"st", "no_price_limit", "benchmark_only"}
 _TEXT_FIELDS = {"code", "date", "board", "industry", "trade_status"}
@@ -84,8 +93,8 @@ def _value(field, value):
 def _merge_values(row, incoming):
     changed = False
     for field, value in incoming.items():
-        if value is None:
-            continue
+        if value is None or (field == "board" and row.get("benchmark_only") and _is_fund(row["code"])):
+            continue  # the board of a benchmark ETF is set again after merging
         existing = row.get(field)
         if existing is not None and existing != value:
             if field != "age" or not row.get("age_estimated") or value < existing:
@@ -102,8 +111,9 @@ def _merge_values(row, incoming):
 def _keep_saved(saved, incoming):
     """Drop fetched values that a saved row already covers: rounding of adjusted prices and supplied traded value."""
     # Older fetches stored adjusted prices with three decimals. Tencent now publishes two, so only rounding may differ.
-    same = [field for field in _ADJ_PRICES if saved.get(field) is not None
-            and abs(saved[field] - incoming[field]) <= 0.005 + 1e-6]
+    # Fund prices are adjusted here with six decimals.
+    same = [field for field in _ADJ_PRICES if saved.get(field) is not None and abs(saved[field] - incoming[field])
+            <= (2e-5 * saved[field] if incoming["board"] == "etf" else 0.005 + 1e-6)]
     if saved.get("amount") is not None:
         same.append("amount")
     if "adj_close" in same:
@@ -175,6 +185,39 @@ def _check_prices(row):
         raise ValueError(f"{key} 的涨跌停价格须成对并与 no_price_limit 一致")
 
 
+def _is_fund(code):
+    try:
+        return _security(code)[1] == "etf"
+    except ValueError:  # an index such as 399001 can only serve as a benchmark
+        return False
+
+
+def _check_fund_adjustment(rows):
+    """Reject ETF prices adjusted by subtracting dividends: a run would read every price move as a new event."""
+    last, days, events = {}, Counter(), Counter()
+    for row in rows:
+        if row["board"] != "etf":
+            continue
+        code, even, full = row["code"], True, row.get("adj_open") is not None
+        if full:
+            factors = [(row["adj_" + name] / row[name], _half_unit(row["adj_" + name], 3) / row[name])
+                       for name in ("open", "high", "low", "close")]
+            even = max(value - error for value, error in factors) <= min(
+                value + error for value, error in factors) * (1 + 2e-5)
+        days[code] += 1
+        changed = share_change(last.get(code), row) != 1
+        # A benchmark is never traded, so its adjusted closes are enough.
+        if changed and not full and not row.get("benchmark_only"):
+            raise ValueError(f"{code} {row['date']} 的复权比例变了，这一行须同时给出 adj_open、adj_high、adj_low，"
+                             "才能核对是不是等比复权")
+        events[code] += changed
+        last[code] = row
+        # Real funds split or pay a dividend once a month at most.
+        if not even or events[code] > max(2, days[code] // 10):
+            raise ValueError(f"{code} {row['date']} 的复权价不是等比复权。ETF 的复权价须由当天各个原价乘同一个倍数得到，"
+                             "并至少保留三位小数")
+
+
 def _clean_rows(rows, source):
     previous_age = {}
     per_code = {}
@@ -189,14 +232,14 @@ def _clean_rows(rows, source):
         if code.startswith("99") != (source == "synthetic"):
             raise ValueError(f"{code} 的代码和数据来源不一致，99 开头的代码仅用于合成数据")
         if benchmark:
-            board = board or "main"
+            board = "etf" if source != "synthetic" and _is_fund(code) else board or "main"
         elif source != "synthetic":
-            _, detected = _stock(code)
+            _, detected = _security(code)
             if board is not None and board != detected:
-                raise ValueError(f"{code} {row['date']} 的 board 与股票代码不一致")
+                raise ValueError(f"{code} {row['date']} 的 board 与证券代码不一致")
             board = detected
-        if board not in {"main", "gem", "star"}:
-            raise ValueError(f"{code} {row['date']} 的 board 须为 main、gem 或 star")
+        if board not in {"main", "gem", "star", "etf"}:
+            raise ValueError(f"{code} {row['date']} 的 board 须为 main、gem、star 或 etf")
         if per_code.setdefault(code, (board, benchmark)) != (board, benchmark):
             raise ValueError(f"{code} 的板块或基准标记在历史中变化")
         row["board"] = board
@@ -210,6 +253,8 @@ def _clean_rows(rows, source):
             raise ValueError(f"{code} {row['date']} 的 trade_status 与成交量不一致")
         row["trade_status"] = status
         row.setdefault("st", None)
+        if board == "etf" and row["st"] is None:
+            row["st"] = False
         amount = row.setdefault("amount", None)
         if amount is not None:
             row["amount"] = _finite(amount, "amount")
@@ -221,6 +266,7 @@ def _clean_rows(rows, source):
         elif type(row["age"]) is not int or row["age"] < minimum_age:
             raise ValueError(f"{code} {row['date']} 的 age 低于已知交易日数")
         previous_age[code] = row["age"]
+    _check_fund_adjustment(rows)
     return rows
 
 
@@ -285,9 +331,14 @@ def _report(rows, *, calendar=(), checked=None, known_gaps=0, duplicates=0, reor
             warnings=()):
     by_code = defaultdict(list)
     observed_fields = Counter()
+    funds = 0
     for row in rows:
         by_code[row["code"]].append(row["date"])
-        observed_fields.update(field for field, value in row.items() if value is not None)
+        # A fund has no ST mark or company accounts, so those fields are not missing from its rows.
+        fund = row.get("board") == "etf"
+        funds += fund
+        observed_fields.update(field for field, value in row.items()
+                               if value is not None and not (fund and field in _STOCK_ONLY))
     observed_days = {row["date"] for row in rows}
     sessions = sorted(observed_days.union(calendar))
     gaps = 0
@@ -295,8 +346,9 @@ def _report(rows, *, calendar=(), checked=None, known_gaps=0, duplicates=0, reor
         stop = max(days[-1], (checked or {}).get(code, days[-1]))
         gaps += bisect_right(sessions, stop) - bisect_left(sessions, days[0]) - len(days)
     gaps = max(gaps, known_gaps)
-    missing = {field: len(rows) - observed_fields[field] for field in sorted(observed_fields.keys() | {"st", "amount"})
-               if observed_fields[field] < len(rows)}
+    expected = {field: len(rows) - (funds if field in _STOCK_ONLY else 0)
+                for field in sorted(observed_fields.keys() | {"st", "amount"})}
+    missing = {field: count - observed_fields[field] for field, count in expected.items() if observed_fields[field] < count}
     messages = list(warnings)
     if gaps:
         messages.append("样本内存在缺日。请按交易所日期核对停牌或来源缺失")
@@ -350,9 +402,21 @@ def import_csv(text: str, name: str = "CSV 导入", previous=None) -> dict:
             "rows": rows, "calendar": calendar, "report": report}
 
 
+def _daily(symbol, count, adjusted=False):
+    """Read long windows page by page, because one Tencent request returns at most 640 bars."""
+    bars = market.daily(symbol, min(count, _PAGE), adjusted=adjusted)
+    size = len(bars)
+    while size == _PAGE and len(bars) < count:
+        page = market.daily(symbol, min(_PAGE, count - len(bars)), adjusted=adjusted,
+                            until=bars[0].day - timedelta(days=1))
+        size = len(page)
+        bars = page + bars
+    return bars
+
+
 def _completed_sessions(count, now):
     cutoff = _close_cutoff(now)
-    bars = market.daily(_BENCHMARK, 640)
+    bars = _daily(_BENCHMARK, max(count + (now.date() > cutoff), _PAGE))
     if any(bar.day > now.date() or bar.day.weekday() >= 5 for bar in bars):
         raise RuntimeError("腾讯市场日线含未来日期或非工作日")
     sessions = [bar.day for bar in bars if bar.day <= cutoff]
@@ -391,8 +455,8 @@ def _scoped_bars(bars, sessions, now, code):
 
 def _fetch_stock(symbol, board, count, sessions, now):
     code = symbol[2:]
-    raw = _scoped_bars(market.daily(symbol, count), sessions, now, code)
-    adjusted = _scoped_bars(market.daily(symbol, count, adjusted="hfq"), sessions, now, code)
+    raw = _scoped_bars(_daily(symbol, count), sessions, now, code)
+    adjusted = _scoped_bars(_daily(symbol, count, adjusted="hfq"), sessions, now, code)
     if not raw or [bar.day for bar in raw] != [bar.day for bar in adjusted]:
         raise RuntimeError(f"{code} 的原始与后复权日线日期无法对齐")
     rows = []
@@ -406,13 +470,60 @@ def _fetch_stock(symbol, board, count, sessions, now):
     return rows
 
 
+def _fund_factors(raw, adjusted, events, code):
+    """Turn splits and dividends into one proportional factor per bar.
+
+    A dividend counts as reinvested at the ex-dividend price. Every close must also reproduce Tencent's
+    forward-adjusted price, which subtracts dividends instead, so a wrong or missing event stops the fetch.
+    """
+    split, paid = events[-1][1:]
+    position, factor, factors, last = 0, 1.0, [], None
+    for bar, adj in zip(raw, adjusted):
+        while position + 1 < len(events) and events[position + 1][0] <= bar.day:
+            position += 1
+        _, ratio, dividend = events[position]
+        if last is not None and (ratio, dividend) != last[1:]:
+            reference = (last[0] * last[1] + last[2] - dividend) / ratio
+            if reference <= 0:
+                raise RuntimeError(f"{code} {bar.day} 的折算或分红记录异常")
+            factor *= last[0] / reference
+        if abs((bar.close * ratio + dividend - paid) / split - adj.close) > 0.002 + 1e-9:
+            raise RuntimeError(f"{code} {bar.day} 的折算和分红记录对不上腾讯前复权价，请稍后重试或改用 CSV 导入")
+        factors.append(factor)
+        last = bar.close, ratio, dividend
+    return factors
+
+
+def _fetch_fund(symbol, count, sessions, now, saved):
+    code = symbol[2:]
+    raw = _scoped_bars(_daily(symbol, count), sessions, now, code)
+    adjusted = _scoped_bars(_daily(symbol, count, adjusted="qfq"), sessions, now, code)
+    if not raw or [bar.day for bar in raw] != [bar.day for bar in adjusted]:
+        raise RuntimeError(f"{code} 的原始与前复权日线日期无法对齐")
+    events = [event for event in market.fund_events(symbol) if event[0] <= now.date()]
+    if not events or events[0][0] > raw[0].day:
+        raise RuntimeError(f"{code} 缺少窗口开始时的折算和分红记录")
+    factors = _fund_factors(raw, adjusted, events, code)
+    # A window starts from its own base, so continue the scale of the rows already saved.
+    scale = next((saved[bar.day.isoformat()] / (bar.close * factor) for bar, factor in zip(raw, factors)
+                  if saved.get(bar.day.isoformat())), 1)
+    rows = []
+    for bar, factor in zip(raw, factors):
+        row = {"code": code, "date": bar.day.isoformat(), "board": "etf", "open": bar.open, "high": bar.high,
+               "low": bar.low, "close": bar.close, "volume": bar.volume, "amount": bar.amount, "st": False}
+        row.update((name, round(row[name[4:]] * factor * scale, 6)) for name in _ADJ_PRICES)
+        rows.append(row)
+    return rows
+
+
 def fetch(codes: list[str], count: int = 360, previous=None) -> dict:
     """Fetch a bounded daily window, validating overlap before extending local history."""
-    if type(count) is not int or not 120 <= count <= 640:
-        raise ValueError("日线根数须为 120 到 640 的整数")
     if not isinstance(codes, list) or not 1 <= len(codes) <= 20:
-        raise ValueError("请选择 1 到 20 只沪深 A 股")
-    stocks = [_stock(code) for code in codes]
+        raise ValueError("请选择 1 到 20 只沪深 A 股或 ETF")
+    stocks = [_security(code) for code in codes]
+    longest = _FUND_BARS if all(board == "etf" for _, board in stocks) else _PAGE
+    if type(count) is not int or not 120 <= count <= longest:
+        raise ValueError(f"日线根数须为 120 到 {longest} 的整数")
     if len(set(codes)) != len(codes):
         raise ValueError("股票代码不可重复")
     now = datetime.now(_CHINA_TIME)
@@ -425,12 +536,16 @@ def fetch(codes: list[str], count: int = 360, previous=None) -> dict:
         raise ValueError("请在独立数据集中更新真实行情，合成演示有单独的数据集")
 
     sessions = _completed_sessions(count, now)
-    wire_count = min(640, count + (now.date() > _close_cutoff(now) and now.weekday() < 5))
+    wire_count = count + (now.date() > cutoff and now.weekday() < 5)
     added = updated = 0
     warnings = ["上市交易日数使用已取得的成交日累计值；未取历史估值和财务数据"]
     for symbol, board in stocks:
-        stock_rows = _fetch_stock(symbol, board, wire_count, sessions, now)
         code = symbol[2:]
+        if board == "etf":
+            saved = {day: records[day, code].get("adj_close") for day in old_days[code]}
+            stock_rows = _fetch_fund(symbol, wire_count, sessions, now, saved)
+        else:
+            stock_rows = _fetch_stock(symbol, board, wire_count, sessions, now)
         if old_days[code] and not old_days[code].intersection(row["date"] for row in stock_rows):
             raise ValueError(f"{code} 的新旧日线没有重叠，无法验证复权衔接。请扩大窗口或另建数据集")
         if len(stock_rows) < len(sessions):
@@ -450,11 +565,15 @@ def fetch(codes: list[str], count: int = 360, previous=None) -> dict:
     calendar = _dataset_calendar(rows, cutoff, previous, sessions)
     checked = _checked_until(previous, codes, calendar[-1])
     report = _report(rows, calendar=calendar, checked=checked, added=added, updated=updated, warnings=warnings)
-    report.update(adjustment="tencent_hfq", market_end_date=sessions[-1].isoformat(), checked_until=checked)
+    funds = {row["board"] == "etf" for row in rows}
+    adjustment = "+".join(name for fund, name in ((False, "tencent_hfq"), (True, "etf_split_dividend_ratio"))
+                          if fund in funds)
+    report.update(adjustment=adjustment, market_end_date=sessions[-1].isoformat(), checked_until=checked)
     if previous is not None and previous.get("report", {}).get("imported_fields"):
         report["imported_fields"] = previous["report"]["imported_fields"]
     return {"id": previous["id"] if previous is not None else _stable_id("astock", sorted(codes)),
-            "name": previous["name"] if previous is not None else "沪深 A 股历史日线",
+            "name": previous["name"] if previous is not None
+            else "沪深 ETF 历史日线" if funds == {True} else "沪深 A 股历史日线",
             "source": "astock", "rows": rows, "calendar": calendar, "report": report}
 
 

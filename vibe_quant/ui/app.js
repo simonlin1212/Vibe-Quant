@@ -21,11 +21,13 @@ const frequencyNames = {
   'weekly-wed': '每周三收盘选股、下一交易日', 'weekly-thu': '每周四收盘选股、下一交易日',
   'weekly-fri': '每周五收盘选股、下一交易日',
 };
+// 模板可以自带资金分配方式和成本，没带的用页面默认值
+const policyKeys = ['sizing', 'commission', 'min_fee', 'stamp', 'slippage'];
 const operators = ['>', '>=', '<', '<=', '==', '!='];
-const libraryGroups = ['量价信号', '小市值', '红利策略', '低波与风控', '低估值', '多因子组合', '质量成长'];
+const libraryGroups = ['ETF 轮动', '量价信号', '小市值', '红利策略', '低波与风控', '低估值', '多因子组合', '质量成长'];
 const pageSize = 20;
 const app = {
-  payload: null, result: null, resultContext: null, revision: 0, dirty: false, running: false, dataPending: false,
+  payload: null, result: null, resultContext: null, revision: 0, dirty: false, funds: false, ownStamp: false, running: false, dataPending: false,
   datasetRequest: 0, runRequest: 0, currentView: 'workspace', mode: 'nav', issue: '',
   libraryId: 1, libraryGroup: '', libraryRunning: false,
   reportTab: 'holdings', page: 0, configExtra: {}, filters: [], ranks: [], industries: [], cleanConfig: null, pendingLibraryRun: null,
@@ -118,6 +120,7 @@ function communityURL(template) {
     if (url.origin === 'https://www.vibe-quant.com' && url.pathname === '/community/' && /^\d+$/.test(url.searchParams.get('post'))) {
       return url.href;
     }
+    if (url.origin === 'https://www.joinquant.com' && /^\/post\/\d+$/.test(url.pathname)) return url.href;
   } catch {
     // The catalog can also supply the public post number.
   }
@@ -130,9 +133,16 @@ function setLink(link, url) {
   else link.removeAttribute('href');
 }
 
+// 社区策略链到原帖，其余策略链到各自写明的出处
+function setSourceLink(link, template, label) {
+  setLink(link, communityURL(template));
+  link.querySelector('span').textContent = t(template?.source ? '打开策略出处' : label);
+}
+
 function ruleEntries(template) {
   const entries = Array.isArray(template.rules) ? template.rules : Object.entries(template.rules ?? {});
-  return entries.map(([name, value]) => [t(name), locale.rule(value)]);
+  const label = name => template.codes && name === '股票池' ? 'ETF 池' : name;
+  return entries.map(([name, value]) => [t(label(name)), locale.rule(value)]);
 }
 
 function duplicateDataName(dataset) {
@@ -180,6 +190,7 @@ async function loadData(id, resetDates = true) {
   app.dataPending = true;
   $('#active-dataset').disabled = true;
   updateRunButton();
+  if (app.payload && app.currentView === 'library') renderLibrary();
   try {
     const payload = await api(`/api/state?dataset=${encodeURIComponent(id)}`);
     if (request !== app.datasetRequest) return false;
@@ -212,6 +223,7 @@ async function loadData(id, resetDates = true) {
       $('#active-dataset').disabled = !app.payload;
       if (active()) $('#active-dataset').value = active().id;
       updateRunButton();
+      if (app.payload && app.currentView === 'library') renderLibrary();
     }
   }
 }
@@ -241,7 +253,7 @@ function populateOptions() {
 function renderIndustries() {
   const known = app.payload?.industries ?? [];
   const missing = app.industries.filter(name => !known.includes(name));
-  $('#industry-details').hidden = !known.length && !missing.length;
+  $('#industry-details').hidden = (!known.length && !missing.length) || $('input[name="boards"][value="etf"]', form).checked;
   $('#industry-count').textContent = app.industries.length ? t('{0} 项', app.industries.length) : t('不限');
   $('#industry-list').replaceChildren(...[...known, ...missing].map(name => {
     const label = element('label', undefined, 'check');
@@ -271,7 +283,7 @@ function readConfig() {
   config.frequency = controls.frequency.value === 'custom' ? Number(controls.interval.value) : controls.frequency.value;
   config.boards = $$('input[name="boards"]:checked', form).map(input => input.value);
   config.exclude_st = controls.exclude_st.checked;
-  config.industries = app.industries;
+  config.industries = tradesFunds() ? [] : app.industries;
   config.reweight = controls.reweight.checked;
   config.sizing = controls.sizing.value;
   config.retry_sells = controls.retry_sells.checked;
@@ -294,8 +306,10 @@ function configFingerprint(config) {
 function normalizeConfig(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error(t('策略配置须为 JSON 对象。'));
   const sid = config.template ?? 0;
-  if (!Number.isInteger(sid) || sid < 0 || sid > 41) throw new Error(t('策略模板编号须为 0 到 41。'));
+  if (!Number.isInteger(sid) || sid < 0 || sid > 42) throw new Error(t('策略模板编号须为 0 到 42。'));
+  const etf = !sid && Array.isArray(config.boards) && config.boards.includes('etf');
   if (sid && config.industries?.length) throw new Error(t('industries 只适用于 template=0 的自定义策略'));
+  if (etf && config.industries?.length) throw new Error(t('industries 只适用于股票，ETF 没有行业分类'));
   for (const [key, label] of [['exclude_st', t('剔除 ST')], ['reweight', t('重新等权')], ['retry_sells', t('清仓没卖完的每日接着卖')]]) {
     if (key in config && typeof config[key] !== 'boolean') throw new Error(t('配置中的「{0}」须为 true 或 false。', label));
   }
@@ -309,7 +323,13 @@ function normalizeConfig(config) {
     }
   }
   const policy = app.payload?.templates.find(template => template.id === sid);
-  return {...defaults, ...templateOptions(policy), ...config};
+  const fixed = ['boards', 'codes', 'exclude_st', 'filters', 'min_age', 'min_pool', 'ranks']
+    .filter(key => key in config && (policy?.codes || ['codes', 'min_pool'].includes(key)));
+  if (fixed.length) throw new Error(t('{0} 由内置策略固定，不能在回测配置里改', fixed.join('、')));
+  if ((config.sizing ?? policy?.sizing) === 'epo' && config.reweight === false) {
+    throw new Error(t('sizing=epo 每次都按新仓位调整，reweight 须为 true'));
+  }
+  return {...defaults, ...(etf ? {stamp: 0} : {}), ...templateOptions(policy), ...config};
 }
 
 function templateOptions(policy) {
@@ -319,12 +339,59 @@ function templateOptions(policy) {
   if (cycle.startsWith('每月')) frequency = 'monthly';
   else if (cycle.startsWith('每个')) frequency = 'daily';
   else if (!cycle.startsWith('每周') && cycle.match(/\d+/)) frequency = Number(cycle.match(/\d+/)[0]);
-  return {capital: policy.capital, slots: policy.slots, keep: policy.keep, frequency, reweight: policy.reweight};
+  const options = {capital: policy.capital, slots: policy.slots, keep: policy.keep, frequency, reweight: policy.reweight};
+  for (const key of policyKeys) if (key in policy) options[key] = policy[key];
+  return options;
+}
+
+function syncSizing() {
+  const epo = controls.sizing.value === 'epo';
+  if (epo) controls.reweight.checked = true;
+  controls.reweight.disabled = epo;
+  $('#reweight-equal').hidden = epo;
+  $('#reweight-epo').hidden = !epo;
+}
+
+function tradesFunds() {
+  const template = selectedTemplate();
+  if (template) return Boolean(template.codes);
+  const boards = $$('input[name="boards"]:checked', form);
+  return boards.length ? boards.some(input => input.value === 'etf') : app.funds;
+}
+
+// ETF 卖出不收印花税。在股票和 ETF 之间切换时换默认税率，和默认不同的税率算用户自己填的，不动
+function defaultStamp() {
+  return app.funds ? 0 : defaults.stamp;
+}
+
+function noteStamp() {
+  app.funds = tradesFunds();
+  app.ownStamp = Number(controls.stamp.value) !== defaultStamp();
+}
+
+function syncStamp() {
+  app.funds = tradesFunds();
+  if (!app.ownStamp) controls.stamp.value = defaultStamp();
+}
+
+function applyTemplate() {
+  const policy = selectedTemplate();
+  // 换进或换出自带成本的模板时，分配方式和成本一起换；其余模板之间切换，保留用户填的
+  const own = [app.lastTemplate, policy].some(item => item && policyKeys.some(key => key in item));
+  const base = own ? Object.fromEntries(policyKeys.map(key => [key, defaults[key]])) : {};
+  if (policy) setCapitalInputs({...base, ...templateOptions(policy)});
+  else if (own) setCapitalInputs({...configSnapshot(), ...base});
+  if (own) app.ownStamp = false;
+  syncStamp();
+  renderTemplate();
+  markChanged();
 }
 
 function setCapitalInputs(config) {
   for (const key of ['capital', 'slots', 'keep']) controls[key].value = config[key];
   controls.reweight.checked = config.reweight;
+  for (const key of policyKeys) if (key in config) controls[key].value = config[key];
+  syncSizing();
   if (Number.isInteger(config.frequency)) {
     controls.frequency.value = 'custom';
     controls.interval.value = config.frequency;
@@ -339,7 +406,7 @@ function writeConfig(raw) {
   if (!Array.isArray(config.industries) || config.industries.some(name => typeof name !== 'string')) {
     throw new Error(t('配置中的「{0}」无效。', t('限定行业')));
   }
-  if (!['slots', 'picks'].includes(config.sizing)) throw new Error(t('配置中的「{0}」无效。', t('资金分配')));
+  if (!['slots', 'picks', 'epo'].includes(config.sizing)) throw new Error(t('配置中的「{0}」无效。', t('资金分配')));
   if (!Array.isArray(config.boards) || !Array.isArray(config.filters) || !Array.isArray(config.ranks) ||
       [...config.filters, ...config.ranks].some(row => !row || typeof row.key !== 'string')) {
     throw new Error(t('请核对配置中的股票池、筛选条件和排序因子。'));
@@ -360,8 +427,8 @@ function writeConfig(raw) {
   for (const key of numericKeys) controls[key].value = config[key];
   setCapitalInputs(config);
   for (const input of $$('input[name="boards"]', form)) input.checked = config.boards.includes(input.value);
+  noteStamp();
   controls.exclude_st.checked = config.exclude_st;
-  controls.sizing.value = config.sizing;
   controls.retry_sells.checked = config.retry_sells;
   app.industries = [...config.industries];
   renderIndustries();
@@ -378,7 +445,8 @@ function writeConfig(raw) {
 
 function renderTemplate() {
   const template = selectedTemplate();
-  setLink($('#template-community'), communityURL(template));
+  app.lastTemplate = template;
+  setSourceLink($('#template-community'), template, '打开社区原帖');
   $('#custom-rules').hidden = Boolean(template);
   $('#locked-rules').hidden = !template;
   const status = $('#template-status');
@@ -394,7 +462,7 @@ function renderTemplate() {
     $('#template-note').textContent = t('这个模板需要补充 {0}。', template.missing?.map(key => t(key)).join(locale.separator()) || t('历史截面数据'));
   }
   const missingST = active()?.report?.missing_fields?.st > 0;
-  $('#st-notice').hidden = !missingST || Boolean(template);
+  $('#st-notice').hidden = !missingST || Boolean(template) || $('input[name="boards"][value="etf"]', form).checked;
   $('#st-notice').textContent = controls.exclude_st.checked
     ? t('部分历史日期缺少 ST 标记。可补齐标记，或自行取消「剔除 ST 股票」后运行自定义规则。')
     : t('你已关闭 ST 过滤。结果包含 ST 状态未知的样本。');
@@ -560,7 +628,7 @@ function renderResultStatus() {
   $('#work-chart-meta').textContent = status;
   $('#report-chart-meta').textContent = status;
   $('#report-context').textContent = result ? `${status}${app.dirty ? t(' · 策略已修改，当前为上次结果') : ''}` : t('选择策略并运行回测后查看');
-  setLink($('#report-community'), communityURL(template));
+  setSourceLink($('#report-community'), template, '社区原帖');
   const copy = $('#copy-report-summary');
   copy.disabled = !result || !app.resultContext || app.dirty || app.running;
   copy.title = app.dirty ? t('请重新运行策略后复制讨论摘要') : '';
@@ -930,16 +998,16 @@ function renderLibraryDetail(container, template) {
   const actions = element('div', undefined, 'library-actions');
   const run = button(t('用当前数据回测'), 'button primary', () => requestLibraryRun(template.id, dataset.id));
   run.prepend(icon('play'));
-  run.disabled = app.libraryRunning || !template.available;
+  run.disabled = app.libraryRunning || app.dataPending || !template.available;
   actions.append(run);
   if (dataset.id !== 'demo') {
     const useDemo = button(t('用合成示例回测'), 'button', () => requestLibraryRun(template.id, 'demo'));
-    useDemo.disabled = app.libraryRunning;
+    useDemo.disabled = app.libraryRunning || app.dataPending;
     actions.append(useDemo);
   }
   const url = communityURL(template);
   if (url) {
-    const link = element('a', t('打开社区原帖'), 'button');
+    const link = element('a', t(template.source ? '打开策略出处' : '打开社区原帖'), 'button');
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -954,7 +1022,7 @@ function renderLibraryDetail(container, template) {
     : t('{0}缺少 {1}，补齐后可用当前数据回测。', nameOf(dataset), template.missing?.map(key => t(key)).join(locale.separator()) || t('可用的历史截面'));
   banner.append(heading, actions, element('p', availability, template.available ? 'library-state' : 'notice'));
   banner.append(definitionGrid([
-    [t('模拟本金'), t('¥{0}', number(template.capital))], [t('最多持有'), t('{0} 只', number(template.slots))],
+    [t('模拟本金'), t('¥{0}', number(template.capital))], [t('最多持有'), t(template.codes ? '{0} 只 ETF' : '{0} 只', number(template.slots))],
     [t('保留名次'), t('前 {0} 名', number(template.keep))], [t('调仓'), locale.schedule(template.rebalance)],
   ]));
 
@@ -969,7 +1037,9 @@ function renderLibraryDetail(container, template) {
     fields.append(...template.required_fields.map(key => element('code', key, 'field-chip')));
     inputs.append(fields);
   }
-  if (typeof template.can_fetch === 'boolean') {
+  if (template.codes) {
+    inputs.append(element('p', t('想复现下面的成绩，在数据页拉取这 {0} 只 ETF，交易日数填 3200，再把开始日期设成 2019-09-02、结束日期设成 2026-12-21：{1}', template.codes.length, template.codes.join(', ')), 'library-state'));
+  } else if (typeof template.can_fetch === 'boolean') {
     const needed = template.unsupported_fields?.join(locale.separator());
     inputs.append(element('p', template.can_fetch
       ? t('单日筛选的字段可按指定股票篮子取数。')
@@ -977,8 +1047,11 @@ function renderLibraryDetail(container, template) {
   }
   inputs.append(element('p', t('单日筛选只看一个收盘日。历史回测需要覆盖信号日的历史字段，使用次日开盘模拟成交。'), 'subtle'));
 
-  const history = librarySection(t('社区已发表的历史结果'));
-  history.append(element('p', t('以下为社区发表的研究结果。本机模拟以你选的数据集和区间为准。'), 'subtle'));
+  const notes = template.community?.notes;
+  const history = librarySection(notes ? t('公开历史回测') : t('社区已发表的历史结果'));
+  history.append(element('p', notes
+    ? t('以下为历史回测，已扣成本，不是实盘。本机模拟以你选的数据集和区间为准。')
+    : t('以下为社区发表的研究结果。本机模拟以你选的数据集和区间为准。'), 'subtle'));
   if (template.community?.periods?.length) {
     const table = element('div', undefined, 'table-scroll history-table');
     const rate = value => element('span', value, direction(Number.parseFloat(String(value).replace('−', '-'))));
@@ -988,7 +1061,8 @@ function renderLibraryDetail(container, template) {
     ], template.community.periods));
     history.append(table);
     if (template.community.checks) history.append(element('p', locale.checks(template.community.checks), 'library-checks'));
-    history.append(element('p', t('入选策略须在研究、验证、留出三段的年化收益均为正。留出段参与了筛选，无法再作独立验证。'), 'notice'));
+    if (notes) for (const note of notes) history.append(element('p', t(note), 'notice'));
+    else history.append(element('p', t('入选策略须在研究、验证、留出三段的年化收益均为正。留出段参与了筛选，无法再作独立验证。'), 'notice'));
   } else {
     history.append(element('p', t('当前安装包未提供这条策略的历史表，可打开原帖查看。'), 'subtle'));
   }
@@ -1025,8 +1099,11 @@ function dailyExperiment(id) {
       content.replaceChildren(
         element('p', t('{0} 合成截面，仅展示筛选排名。', result.date), 'subtle'),
         definitionGrid([[t('样本'), number(result.input_rows)], [t('入池'), number(result.pool_size)], [t('符合条件'), number(result.eligible)], [t('入选'), number(selected.length)]]),
-        element('p', t('{0} · 空余 {1} 个名额', codes || t('没有入选的合成代码'), number(result.cash_slots)), 'library-checks'),
+        element('p', result.sizing_note
+          ? codes || t('没有入选的合成代码')
+          : t('{0} · 空余 {1} 个名额', codes || t('没有入选的合成代码'), number(result.cash_slots)), 'library-checks'),
       );
+      if (result.sizing_note) content.append(element('p', t(result.sizing_note), 'subtle'));
     } catch (error) {
       if (details.isConnected) content.replaceChildren(element('p', locale.explain(error.message), 'notice'));
       fetched = false;
@@ -1069,10 +1146,12 @@ async function runLibraryTemplate(id, datasetId) {
 
 function agentTask(template, dataset) {
   return [
-    t('在 Vibe-Quant V1.3 仓库根目录复核 {0} {1}，本地策略编号 {2}。', strategyCode(template.id), t(template.title), template.id),
+    t('在 Vibe-Quant V1.4 仓库根目录复核 {0} {1}，本地策略编号 {2}。', strategyCode(template.id), t(template.title), template.id),
     `python3 -m vibe_quant backtest --strategy ${template.id} --data ${dataset.id}`,
     t('使用{0}。如果历史字段缺失，请列出缺项并停止，不更换数据集。', t(sourceNames[dataset.source] ?? '本机数据')),
-    t('请核对信号与成交的日期、选股和留仓规则、交易费用及最大回撤。若与社区结果对照，请说明样本和区间差异，并指出留出段参与筛选的影响。'),
+    t(template.source
+      ? '请核对信号与成交的日期、排名和仓位、交易费用及最大回撤。若与公开历史回测对照，请说明样本和区间差异，并指出标的是事后挑选的这一点的影响。'
+      : '请核对信号与成交的日期、选股和留仓规则、交易费用及最大回撤。若与社区结果对照，请说明样本和区间差异，并指出留出段参与筛选的影响。'),
   ].join('\n');
 }
 
@@ -1086,12 +1165,13 @@ function reportSummary(result, context) {
   const frequency = Object.hasOwn(frequencyNames, config.frequency) ? t(frequencyNames[config.frequency]) : t('每 {0} 个交易日', config.frequency);
   const options = [
     !template && config.industries.length ? t('只选这些行业：{0}。', config.industries.map(name => t(name)).join(locale.separator())) : '',
-    config.reweight ? t('调仓时重新等权。') : '',
+    config.reweight && config.sizing !== 'epo' ? t('调仓时重新等权。') : '',
     config.sizing === 'picks' ? t('资金按选出的只数等分。') : '',
+    config.sizing === 'epo' ? t('资金按 EPO 算出的仓位分配，每次调仓都调到新仓位。') : '',
     config.retry_sells ? t('清仓没卖完的，每个交易日接着卖。') : '',
   ].filter(Boolean).join(locale.tag.startsWith('zh') ? '' : ' ');
   return [
-    t('Vibe-Quant V1.3 本机模拟 · {0}', title),
+    t('Vibe-Quant V1.4 本机模拟 · {0}', title),
     t('来源 {0}，区间 {1} 至 {2}。', t(sourceNames[source] ?? '本机数据'), result.start, result.end),
     t('{0}。最多持有 {1} 只，保留前 {2} 名，{3}调仓。', rules, config.slots, config.keep, frequency),
     ...(options ? [options] : []),
@@ -1161,7 +1241,7 @@ function renderFactors(rebuild = false) {
       const add = button(t('加入排序'), 'button link-button', () => {
         if (controls.template.value !== '0') {
           controls.template.value = '0';
-          renderTemplate();
+          applyTemplate();
           toast(t('已切换到自定义组合。'));
         }
         if (!app.ranks.some(rank => rank.key === factor.key)) app.ranks.push({key: factor.key, direction: 'asc', weight: 1});
@@ -1302,14 +1382,21 @@ runButton.addEventListener('click', () => runBacktest());
 mobileRun.addEventListener('click', () => runBacktest());
 form.addEventListener('submit', event => { event.preventDefault(); runBacktest(); });
 form.addEventListener('input', markChanged);
-controls.template.addEventListener('change', () => {
-  const policy = selectedTemplate();
-  if (policy) setCapitalInputs(templateOptions(policy));
-  renderTemplate();
-  markChanged();
-});
+controls.template.addEventListener('change', applyTemplate);
+controls.stamp.addEventListener('input', noteStamp);
 controls.frequency.addEventListener('change', () => { $('#frequency-custom').hidden = controls.frequency.value !== 'custom'; });
 controls.exclude_st.addEventListener('change', renderTemplate);
+controls.sizing.addEventListener('change', syncSizing);
+for (const input of $$('input[name="boards"]', form)) input.addEventListener('change', () => {
+  if (!input.checked) return;
+  // ETF 不能和股票板块放在一起
+  for (const other of $$('input[name="boards"]', form)) {
+    if ((other.value === 'etf') !== (input.value === 'etf')) other.checked = false;
+  }
+  syncStamp();
+  renderIndustries();
+  renderTemplate();
+});
 $('#add-filter').addEventListener('click', () => { app.filters.push({key: 'close', op: '>', value: 3}); renderRuleInputs(); markChanged(); });
 $('#add-rank').addEventListener('click', () => {
   const added = app.payload?.factors.find(factor => factor.available && !app.ranks.some(rank => rank.key === factor.key));
@@ -1383,7 +1470,7 @@ $('#fetch-form').elements.update.addEventListener('change', event => {
 });
 $('#fetch-form').addEventListener('submit', event => submitData(event, '/api/fetch', inputs => {
   const codes = inputs.codes.value.split(/[\s,，、]+/).filter(Boolean);
-  if (!codes.length || codes.length > 20 || codes.some(code => !/^\d{6}$/.test(code))) throw new Error('请输入 1 到 20 个六位沪深 A 股代码。');
+  if (!codes.length || codes.length > 20 || codes.some(code => !/^\d{6}$/.test(code))) throw new Error('请输入 1 到 20 个六位沪深 A 股或 ETF 代码。');
   const payload = {codes, count: Number(inputs.count.value)};
   if (inputs.update.checked && active()?.source !== 'synthetic') payload.previous = active()?.id;
   return payload;

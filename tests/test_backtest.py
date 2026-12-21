@@ -119,7 +119,7 @@ class BacktestTests(unittest.TestCase):
     def test_ratios_to_equity_are_empty_after_a_wipeout(self):
         curve = [{"date": TUESDAY, "equity": 100.0, "nav": 1.0, "cash": 100.0, "drawdown": 0.0, "benchmark": 1.0},
                  {"date": WEDNESDAY, "equity": 0.0, "nav": 0.0, "cash": 0.0, "drawdown": -1.0, "benchmark": 1.0}]
-        book = SimpleNamespace(trades=[{"date": WEDNESDAY, "amount": 100.0}], fees=0)
+        book = SimpleNamespace(trades=[{"date": WEDNESDAY, "amount": 100.0}], fees=0, unit=100)
         summary = backtest._summary(book, curve, [0])
         self.assertIsNone(summary["annual_turnover"])
         self.assertIsNone(summary["average_cash"])
@@ -433,7 +433,7 @@ class BacktestTests(unittest.TestCase):
         data = history.demo()
         description = backtest.describe(data)
         self.assertGreaterEqual(len(description["factors"]), 30)
-        self.assertEqual(len(description["templates"]), 41)
+        self.assertEqual(len(description["templates"]), 42)
         self.assertTrue(description["templates"][0]["available"])
         report = backtest.run(data, {"template": 1})
         self.assertGreater(report["summary"]["trade_count"], 0)

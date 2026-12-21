@@ -2,14 +2,14 @@
 <h1 align="center">Vibe-Quant</h1>
 <p align="center">
   <b>下载 Vibe-Quant，让你的 AI Agent 成为你的量化研究员。</b><br>
-  V1.3 · A 股研究 · 离线演示 · 数据清洗 · 多因子选股 · 日频回测 · 社区复盘
+  V1.4 · A 股与 ETF 研究 · 离线演示 · 数据清洗 · 多因子选股 · 日频回测 · 社区复盘
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="仅限个人非商业使用"></a>
   <img src="https://img.shields.io/badge/Python-3.9%2B-3572A5.svg" alt="Python 3.9+">
   <a href="https://github.com/simonlin1212/Vibe-Quant/stargazers"><img src="https://img.shields.io/badge/Star_on-GitHub-24292F.svg" alt="Star on GitHub"></a>
-  <a href="strategies/README.md"><img src="https://img.shields.io/badge/strategies-41-008D83.svg" alt="41 条策略"></a>
-  <a href="docs/backtest.md"><img src="https://img.shields.io/badge/factors-65-007B74.svg" alt="65 个因子"></a>
+  <a href="strategies/README.md"><img src="https://img.shields.io/badge/strategies-42-008D83.svg" alt="42 条策略"></a>
+  <a href="docs/backtest.md"><img src="https://img.shields.io/badge/factors-66-007B74.svg" alt="66 个因子"></a>
 </p>
 <p align="center">
   <a href="https://www.vibe-quant.com/"><b>官网</b></a> · <a href="https://www.vibe-quant.com/community/"><b>策略社区</b></a><br>
@@ -26,9 +26,9 @@
 
 | 工作台页面 | 你可以做什么 |
 |---|---|
-| **数据中心** | 获取 A 股公开日线或导入自己的 CSV，更新行情，查看数据清洗报告。 |
-| **策略库** | 内置[7 类 41 条公开策略](strategies/README.md)，涵盖小市值、红利低波等方向。选一条查看规则，直接回测或复制任务给 Agent。 |
-| **因子库** | 查阅 **65 个内置因子**的公式和所需交易日数，确认当前数据支持哪些因子。 |
+| **数据中心** | 获取 A 股和 ETF 公开日线，或导入自己的 CSV，更新行情，查看数据清洗报告。 |
+| **策略库** | 内置[8 类 42 条公开策略](strategies/README.md)，涵盖小市值、红利低波、ETF 轮动等方向。选一条查看规则，直接回测或复制任务给 Agent。 |
+| **因子库** | 查阅 **66 个内置因子**的公式和所需交易日数，确认当前数据支持哪些因子。 |
 | **策略搭建** | 选择股票池和行业，组合筛选条件，设置因子权重、持股数量、资金分配、调仓频率和交易费用。 |
 | **回测报告** | 对比策略与基准的净值曲线，查看最大回撤、卡玛比率、换手、平均现金占比和月度收益，检查历史持仓、每笔成交和未成交原因。 |
 
@@ -77,17 +77,18 @@ python3 -m vibe_quant demo 1
 python3 -m vibe_quant backtest --strategy 1 --data demo
 ```
 
-`show` 列出规则、字段和讨论链接。`demo` 用 180 只虚构股票模拟一个收盘日。`backtest` 使用另一份含 30 只虚构股票、780 个模拟工作日的数据，按所选区间计算组合表现。两份样本各自生成，即使代码相同也不能跨样本追踪同一持仓。
+`show` 列出规则、字段和讨论链接。`demo` 用 180 只虚构股票模拟一个收盘日，VQ42 换成 13 只虚构 ETF。`backtest` 使用另一份含 30 只虚构股票、8 只虚构 ETF、780 个模拟工作日的数据，按所选区间计算组合表现。两份样本各自生成，即使代码相同也不能跨样本追踪同一持仓。
 
 ## 策略实验
 
-[41 条公开策略](strategies/README.md)分为量价信号、小市值、红利策略、低波与风控、低估值、多因子组合、质量成长七类。每张卡都有股票池、筛选和排名规则、仓位、调仓条件、运行命令与社区讨论。
+[42 条公开策略](strategies/README.md)分为量价信号、小市值、红利策略、低波与风控、低估值、多因子组合、质量成长、ETF 轮动八类。每张卡都有股票池、筛选和排名规则、仓位、调仓条件、运行命令，以及社区讨论或规则出处。
 
 | 研究问题 | 从哪条策略开始 | 去哪里看历史研究 |
 |---|---|---|
 | 原持仓怎样改变入选名单？ | [VQ01 小盘均线回归](strategies/VQ01.md) | [留仓规则](https://www.vibe-quant.com/community/?post=53) |
 | 调仓更频繁会多付多少费用？ | [VQ03 月频红利低波](strategies/VQ03.md) | [红利与波动](https://www.vibe-quant.com/community/?post=51) |
 | 盈利收益率和账面市值比如何合并排名？ | [VQ06 价值 EP + BP](strategies/VQ06.md) | [价值组合](https://www.vibe-quant.com/community/?post=48) |
+| 选出 3 只 ETF 后，各买多少？ | [VQ42 13 只 ETF 月度动量轮动](strategies/VQ42.md) | [规则出处](https://www.joinquant.com/post/47208) |
 
 ![策略库中的选股条件、数据要求、历史区间和社区入口](assets/library.png)
 
@@ -121,15 +122,34 @@ python3 -m vibe_quant backtest --config examples/vq03-weekly.json
 
 每周调仓还可以指定星期几选股。只把 `frequency` 改成 `weekly-wed`，成交 36 笔、费用 214.00 元。改成 `weekly-thu`，成交 42 笔、费用 251.79 元。换一天结果就明显变化的规则，要先怀疑是不是碰巧。
 
-还有三项设置会影响结果，默认都不启用。
+还有几项设置会影响结果，股票策略默认都不启用。
 
 | 设置 | 作用 |
 |---|---|
 | `"sizing": "picks"` | 选出的股票不够时，按实际选出的只数等分资金。默认把空出的名额留作现金 |
 | `"retry_sells": true` | 因跌停、停牌没清掉的股票，每个交易日接着卖。默认等到下次调仓 |
+| `"sizing": "epo"` | 只用于 ETF 策略，按近 1199 个日收益算出每只的仓位。VQ42 默认就是这一项 |
 | `"industries": ["示例软件"]` | 自定义策略只选这些行业，「示例软件」是合成示例里的行业名。换成真实行情时，数据要自带逐日行业，公开接口取的日线没有这一列 |
 
 月调仓那份配置加上 `"sizing": "picks"` 后，平均现金占比从 69.7% 降到 6.8%，累计收益从 3.38% 升到 13.95%，最大回撤也从 8.29% 扩大到 24.83%。[设置说明](docs/backtest.md) · [更多实验](docs/lab.md) · [视频配套练习](videos/README.md)
+
+### VQ42 · 每月从 13 只 ETF 里拿 3 只
+
+每月第一个交易日，从 13 只跨资产 ETF 里挑出近 34 个交易日涨得又快又稳的 3 只，再用 EPO（一种把平均收益、波动和相关性一起考虑的分配方法）决定各买多少。规则来自聚宽社区公开帖[《多品种ETF动量轮动+EPO优化》](https://www.joinquant.com/post/47208)，代码按规则重新写。
+
+```bash
+python3 -m vibe_quant backtest --strategy 42 --data demo
+```
+
+合成示例里的 ETF 是虚构的，用来核对流程。下面是用真实日线做的历史回测，不是实盘，时间从 2019-08-30 到 2026-12-21，已扣每边万分之十的成本。这条没有研究段。
+
+| 组合 | 年化收益 | 最大回撤 |
+|---|---:|---:|
+| VQ42 | 28.06% | 29.87% |
+| 同样 13 只平均拿着 | 7.34% | 32.76% |
+| 沪深300 ETF | 2.49% | 42.12% |
+
+**这个成绩要打折扣看。** 13 只 ETF 是回头挑的，规则不变、换成当时全部 ETF，2013-10-31 至 2026-11-13 年化是 10.9%，最大回撤 61.1%。净赚的钱里有 52.5% 来自通信 ETF 一只。不算 2025 年，累计收益从 510.0% 降到 237%。[完整规则、取数命令和分段成绩](strategies/VQ42.md)
 
 ## 历史数据
 
@@ -137,10 +157,10 @@ python3 -m vibe_quant backtest --config examples/vq03-weekly.json
 
 | 数据入口 | 适合做什么 | 使用前要核对什么 |
 |---|---|---|
-| 合成示例 | 离线运行全部 41 条模板 | 股票和行情均为虚构，仅用于演示 |
-| [A-Stock-Data](https://github.com/simonlin1212/a-stock-data) 公开日线 | 每次请求 1–20 只沪深 A 股、120–640 个交易日 | 实际覆盖可能更短，历史 ST 状态、市值和财务字段可能缺失 |
+| 合成示例 | 离线运行全部 42 条模板 | 股票、ETF 和行情均为虚构，仅用于演示 |
+| [A-Stock-Data](https://github.com/simonlin1212/a-stock-data) 公开日线 | 每次请求 1–20 只沪深 A 股或 ETF、120–640 个交易日，只取 ETF 时最多 3200 个 | 实际覆盖可能更短，历史 ST 状态、市值和财务字段可能缺失 |
 | [本机 CSV](docs/history.md) | 按代码和日期合并数据、补历史字段、行业和自定义因子 | 仅使用信号日当时已知的数据，不能用今天的快照补过去 |
-| [单日筛选](docs/data.md) | `fetch` 可直取 15 条策略的单日字段，另 26 条需补充字段 | 单日字段齐全无法保证整段历史齐全 |
+| [单日筛选](docs/data.md) | `fetch` 可直取 15 条策略的单日字段，另 26 条需补充字段。VQ42 只用历史日线，不做单日取数 | 单日字段齐全无法保证整段历史齐全 |
 
 **以下取数命令会联网。** 所选代码会发送给公开行情接口，示例代码仅用于测试。仓库提供取数和清洗程序，真实行情由你在本机获取。数据和保存的策略默认存放在 `~/.vibe-quant`。
 
@@ -185,9 +205,9 @@ python3 -m unittest discover -s tests
 
 ## 免责声明
 
-本项目用于研究和模拟，不连接券商或执行实盘交易，不提供投资建议。组合和基准使用未复权价格估值，现金分红和送转需另行核算。
+本项目用于研究和模拟，不连接券商或执行实盘交易，不提供投资建议。组合和基准使用未复权价格估值，股票的现金分红和送转需另行核算。ETF 的份额折算和分红按复权比例计入，分红视为按除权后的价格再投，不收费。
 
-社区从 60 条历史测试中选出 41 条研究、验证和留出三段年化收益均为正的策略。留出段参与了筛选，存在选择偏差，无法再作独立验证。本机合成演示只用于核对规则。历史和模拟结果均不代表未来收益。
+VQ01 至 VQ41 是社区从 60 条历史测试中选出的，研究、验证和留出三段年化收益均为正。留出段参与了筛选，存在选择偏差，无法再作独立验证。VQ42 不在这批研究里，它没有研究段，标的也是回头挑的。本机合成演示只用于核对规则。历史和模拟结果均不代表未来收益。
 
 ## 许可证
 

@@ -1,4 +1,4 @@
-"""Screen one point-in-time stock universe using the 41 published rules."""
+"""Screen one point-in-time stock universe using the 42 published rules."""
 
 import json
 import math
@@ -12,12 +12,12 @@ from pathlib import Path
 from statistics import mean, pstdev
 from typing import Optional
 
-from .astock import _AFTER_HOURS_CLOSE, _CHINA_TIME, _stock
+from .astock import _AFTER_HOURS_CLOSE, _CHINA_TIME, _security
 
 
 LOW, HIGH = -1, 1
 BASE_FIELDS = ("code", "date", "board", "st", "volume", "age")
-BOARDS = {"main", "gem", "star"}
+BOARDS = {"main", "gem", "star", "etf"}
 POSITIVE_SORT_FIELDS = {"cap", "float_cap", "close"}
 COMPARISONS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 
@@ -105,6 +105,7 @@ RULES = {
         ("roe", HIGH), ("profit_assets", HIGH), ("ocf_assets", HIGH), ("gross_margin", HIGH),
         ("profit_yoy", HIGH), ("sales_yoy", HIGH), ("leverage", LOW),
     ), (("close", "<", 30),)),
+    42: Rule((("trend34", HIGH),), (("trend34", ">", 0),)),
 }
 
 # A missing numerator denotes a reciprocal.
@@ -145,6 +146,15 @@ class _Candidate:
         return value
 
 
+EPO_NOTE = "这里只给排名。仓位要用历史日线算，请用回测查看。"
+POST_URL = "https://www.vibe-quant.com/community/?post={}"
+
+
+def source_url(entry: dict) -> str:
+    """Return the public page where this strategy was published."""
+    return entry.get("source") or POST_URL.format(entry["post"])
+
+
 @lru_cache(maxsize=1)
 def _catalog() -> list[dict]:
     return json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
@@ -152,7 +162,7 @@ def _catalog() -> list[dict]:
 
 def _strategy(sid: int) -> tuple[Rule, dict]:
     if type(sid) is not int or sid not in RULES:
-        raise ValueError("strategy id must be an integer from 1 to 41")
+        raise ValueError("strategy id must be an integer from 1 to 42")
     return RULES[sid], _catalog()[sid - 1]
 
 
@@ -182,7 +192,7 @@ def _factor_fields(rule: Rule) -> list[str]:
 def required(sid: int) -> list[str]:
     """Return raw input fields needed to evaluate this strategy."""
     rule, policy = _strategy(sid)
-    fields = list(BASE_FIELDS)
+    fields = [field for field in BASE_FIELDS if field != "st" or policy["boards"] != ["etf"]]
     if policy["amount_floor"] > 0:
         fields.append("amount20")
     if rule.industry_percentiles:
@@ -202,7 +212,7 @@ def _code_board(code: str, synthetic: bool) -> Optional[str]:
         return None
     if code.startswith("99"):
         raise ValueError(f"{code}: the 99 prefix requires synthetic=True")
-    return _stock(code)[1]
+    return _security(code)[1]
 
 
 def _number(row: dict, field: str, code: str) -> float:
@@ -234,7 +244,7 @@ def _row_date(row: dict, code: str, now: datetime) -> str:
     return raw_date
 
 
-def _pool(rows: list[dict], rule: Rule, policy: dict, synthetic: bool) -> tuple[Optional[str], list[_Candidate]]:
+def _pool(rows: list[dict], rule: Rule, policy: dict, synthetic: bool) -> tuple[Optional[str], list[_Candidate], int]:
     if not isinstance(rows, list):
         raise ValueError("rows must be a list of dictionaries")
     now = datetime.now(_CHINA_TIME)
@@ -242,6 +252,7 @@ def _pool(rows: list[dict], rule: Rule, policy: dict, synthetic: bool) -> tuple[
     codes = set()
     factors = _factor_fields(rule)
     pool = []
+    unscored = 0
     for row_number, row in enumerate(rows, start=1):
         if not isinstance(row, dict) or not _valid_code(row.get("code")):
             raise ValueError(f"row {row_number}: code must be a six-digit string")
@@ -256,11 +267,11 @@ def _pool(rows: list[dict], rule: Rule, policy: dict, synthetic: bool) -> tuple[
 
         board = row.get("board")
         if not isinstance(board, str) or board not in BOARDS:
-            raise ValueError(f"{code}: board must be main, gem, or star")
+            raise ValueError(f"{code}: board must be main, gem, star, or etf")
         expected_board = _code_board(code, synthetic)
         if expected_board is not None and board != expected_board:
             raise ValueError(f"{code}: board must be {expected_board} for this code")
-        st, age = row.get("st"), row.get("age")
+        st, age = row.get("st") if board != "etf" else False, row.get("age")
         if type(st) is not bool:
             raise ValueError(f"{code}: st must be a boolean")
         if type(age) is not int or age < 0:
@@ -269,6 +280,8 @@ def _pool(rows: list[dict], rule: Rule, policy: dict, synthetic: bool) -> tuple[
         if volume < 0:
             raise ValueError(f"{code}: volume cannot be negative")
         if board not in policy["boards"] or st or volume == 0 or age < policy["age"]:
+            continue
+        if policy.get("codes") and not synthetic and code not in policy["codes"]:
             continue
         amount_floor = policy["amount_floor"]
         if amount_floor > 0:
@@ -281,9 +294,13 @@ def _pool(rows: list[dict], rule: Rule, policy: dict, synthetic: bool) -> tuple[
         industry = row.get("industry") if rule.industry_percentiles else None
         if rule.industry_percentiles and (not isinstance(industry, str) or not industry.strip()):
             raise ValueError(f"{code}: industry must be a non-empty string")
+        if board == "etf" and any(row.get(field) is None for field in factors):
+            # A fund without enough consecutive prices stays in the pool but has no score to rank.
+            unscored += 1
+            continue
         values = {field: _number(row, field, code) for field in factors}
         pool.append(_Candidate(code, values, industry))
-    return snapshot_date, pool
+    return snapshot_date, pool, len(pool) + unscored
 
 
 def _average_ranks(values: dict[str, float]) -> dict[str, float]:
@@ -385,12 +402,12 @@ def _rank_snapshot(sid: int, rows: list[dict], *, synthetic: bool = False):
     if type(synthetic) is not bool:
         raise ValueError("synthetic must be a boolean")
     rule, policy = _strategy(sid)
-    snapshot_date, pool = _pool(rows, rule, policy, synthetic)
+    snapshot_date, pool, size = _pool(rows, rule, policy, synthetic)
     _add_cross_section_factors(pool, rule)
     candidates = _shortlist([stock for stock in pool if _passes(stock, rule)], rule)
     scores = _scores(candidates, rule)
     ranked = sorted(candidates, key=lambda stock: (-scores[stock.code], stock.code))
-    return policy, snapshot_date, len(pool), ranked, scores
+    return policy, snapshot_date, size, ranked, scores
 
 
 def screen(sid: int, rows: list[dict], held=(), *, synthetic: bool = False) -> dict:
@@ -432,4 +449,5 @@ def screen(sid: int, rows: list[dict], held=(), *, synthetic: bool = False) -> d
         "dropped_held": sorted(held_codes - selected_codes),
         "rebalance": policy["rebalance"],
         "reweight": policy["reweight"],
+        **({"sizing_note": EPO_NOTE} if policy.get("sizing") == "epo" else {}),
     }

@@ -1,6 +1,6 @@
 ---
 name: vibe-quant
-description: 在 Vibe-Quant V1.3 中运行本地网页与 A 股日频回测，导入清洗历史行情，搭建多因子策略，复算交易、收益和回撤。也支持 41 条公开规则的单日筛选。 Launch Vibe-Quant, clean data, screen Chinese A-shares and backtest strategies locally. Vibe-Quant에서 중국 A주 데이터를 정제하고 종목 선별과 백테스트를 실행합니다.
+description: 在 Vibe-Quant V1.4 中运行本地网页与 A 股、ETF 日频回测，导入清洗历史行情，搭建多因子策略，复算交易、收益和回撤。也支持 42 条公开规则，其中 41 条可做单日筛选，1 条为 ETF 轮动。 Launch Vibe-Quant, clean data, screen Chinese A-shares and backtest strategies locally. Vibe-Quant에서 중국 A주 데이터를 정제하고 종목 선별과 백테스트를 실행합니다.
 ---
 
 **简体中文** · [English](SKILL_en.md) · [한국어](SKILL_ko.md)
@@ -9,7 +9,7 @@ description: 在 Vibe-Quant V1.3 中运行本地网页与 A 股日频回测，�
 
 > [Vibe-Quant 官网](https://www.vibe-quant.com/) · Simon 林 · X [@linsizhen](https://x.com/linsizhen) · [simonlin0423@gmail.com](mailto:simonlin0423@gmail.com)
 
-# Vibe-Quant V1.3
+# Vibe-Quant V1.4
 
 先定位含 `vibe_quant/catalog.json` 的项目根目录。若只安装了这个文件，请让用户打开已下载的 Vibe-Quant 项目。所有命令都从该目录执行。
 

@@ -14,9 +14,8 @@ from .demo import SYNTHETIC_PREFIX, demo_rows
 from .metrics import nav_metrics, volume_review
 
 CATALOG = Path(__file__).with_name("catalog.json")
-POST_URL = "https://www.vibe-quant.com/community/?post={}"
-SCOPE = "范围仅限输入的股票篮子，排名和分位以篮子为基准。单日模拟研究，实际交易执行数为 0。"
-DEMO_SCOPE = "使用纯合成股票篮子演示单日筛选。排名和分位以合成篮子为基准，实际交易执行数为 0。"
+SCOPE = "范围仅限输入的证券篮子，排名和分位以篮子为基准。单日模拟研究，实际交易执行数为 0。"
+DEMO_SCOPE = "使用纯合成篮子演示单日筛选。排名和分位以合成篮子为基准，实际交易执行数为 0。"
 
 
 class InputError(ValueError):
@@ -39,7 +38,7 @@ def _parser():
     commands.add_parser("list", help="列出公开策略及自动取数能力")
     for command, help_text in (
         ("show", "查看单条策略规则和字段"),
-        ("demo", "用合成股票篮子演示"),
+        ("demo", "用合成篮子演示"),
         ("fetch", "为指定股票篮子获取所需公开数据"),
         ("run", "用输入文件中的股票篮子做单日筛选"),
     ):
@@ -62,14 +61,14 @@ def _parser():
     backtest = commands.add_parser("backtest", help="按本地历史数据复算策略")
     selection = backtest.add_mutually_exclusive_group()
     selection.add_argument("--config", type=Path, help="界面导出的配置或裸策略 JSON")
-    selection.add_argument("--strategy", type=int, help="内置策略编号，1 到 41")
+    selection.add_argument("--strategy", type=int, help="内置策略编号，1 到 42")
     backtest.add_argument("--data", help="demo、已有数据集编号或 UTF-8 CSV 路径。裸配置须指定。")
     data = commands.add_parser("data", help="管理本机日线数据集")
     data_commands = data.add_subparsers(dest="data_command", required=True)
     data_commands.add_parser("list", help="列出合成示例和本机数据集摘要")
-    load = data_commands.add_parser("fetch", help="拉取自选 A 股日线并保存为新版本")
-    load.add_argument("--codes", required=True, help="逗号分隔的六位 A 股代码")
-    load.add_argument("--count", type=int, default=360, help="历史窗口，120 到 640 个交易日")
+    load = data_commands.add_parser("fetch", help="拉取自选 A 股或 ETF 日线并保存为新版本")
+    load.add_argument("--codes", required=True, help="逗号分隔的六位 A 股或 ETF 代码")
+    load.add_argument("--count", type=int, default=360, help="历史窗口，120 到 640 个交易日。全是 ETF 时最多 3200")
     load.add_argument("--previous", help="用于增量更新的旧数据集编号")
     ingest = data_commands.add_parser("import", help="导入本机 CSV 并保存为新版本")
     ingest.add_argument("--file", type=Path, required=True, help="UTF-8 CSV 文件路径")
@@ -89,7 +88,7 @@ def _summary(entry, fields):
     return {
         "id": entry["id"],
         "title": entry["title"],
-        "url": POST_URL.format(entry["post"]),
+        "url": rules.source_url(entry),
         "can_fetch": not unsupported,
         "unsupported_fields": unsupported,
     }
@@ -223,6 +222,8 @@ def _dispatch(args):
             result["rows"] = rows
         return result
     if command == "fetch":
+        if entry["boards"] == ["etf"]:
+            raise InputError("ETF 策略不做单日取数。请用 data fetch 拉取历史日线，再用 backtest 查看选出的 ETF 和仓位。")
         if not strategy["can_fetch"]:
             raise InputError(
                 "这条策略有字段需要由用户提供。请按 docs/data.md 的 A-Stock-Data 说明补齐后用 run 筛选。字段缺失时停止计算。",

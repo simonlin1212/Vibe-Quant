@@ -1,6 +1,6 @@
 **简体中文** · [English](api_en.md) · [한국어](api_ko.md)
 
-# Vibe-Quant V1.3 本机接口
+# Vibe-Quant V1.4 本机接口
 
 在仓库根目录使用 Python 3.9 或更新版本。
 
@@ -12,7 +12,7 @@ python3 -m vibe_quant backtest --config exported-strategy.json
 python3 -m vibe_quant backtest --config strategy.json --data quotes.csv
 ```
 
-界面默认地址为 `http://127.0.0.1:8765/`。`--strategy` 接受 1 至 41，须同时用 `--data` 指定合成示例 `demo`、已有数据集编号或 UTF-8 CSV 路径。`--strategy` 与 `--config` 二选一。界面导出的文件包含 `dataset` 和 `config`。使用只含策略参数的裸配置时，也须用 `--data` 选定数据集。带日期范围的导出文件要换数据集时，先核对区间，再用裸配置和 `--data` 指定本次数据集。`backtest --data demo` 仍可运行默认的策略 1。
+界面默认地址为 `http://127.0.0.1:8765/`。`--strategy` 接受 1 至 42，须同时用 `--data` 指定合成示例 `demo`、已有数据集编号或 UTF-8 CSV 路径。`--strategy` 与 `--config` 二选一。界面导出的文件包含 `dataset` 和 `config`。使用只含策略参数的裸配置时，也须用 `--data` 选定数据集。带日期范围的导出文件要换数据集时，先核对区间，再用裸配置和 `--data` 指定本次数据集。`backtest --data demo` 仍可运行默认的策略 1。
 
 ## 命令行管理历史数据
 
@@ -32,9 +32,9 @@ python3 -m vibe_quant backtest --config strategy.json --data quotes.csv
 | 请求 | 输入 | 成功结果 |
 | --- | --- | --- |
 | `GET /api/state?dataset=demo` | 查询参数 `dataset`，默认 `demo` | 产品名称和版本、数据集摘要、当前数据、已保存策略、因子、行业名称和策略模板 |
-| `GET /api/demo?strategy=1` | `strategy` 内置策略编号，1 至 41 | 单日合成样本的筛选结果，`source` 为 `synthetic` |
+| `GET /api/demo?strategy=1` | `strategy` 内置策略编号，1 至 42 | 单日合成样本的筛选结果，`source` 为 `synthetic` |
 | `GET /api/data.csv?dataset=demo` | 查询参数 `dataset`，填写 `demo` 或本机数据集编号 | 日线和已有因子的 UTF-8 CSV |
-| `POST /api/fetch` | `codes` 六位股票代码数组、`count` 120 至 640 个交易日（默认 360）、可选 `previous` 旧数据集编号 | `dataset` 数据集摘要 |
+| `POST /api/fetch` | `codes` 六位股票或 ETF 代码数组、`count` 120 至 640 个交易日（默认 360，全部是 ETF 时最多 3200）、可选 `previous` 旧数据集编号 | `dataset` 数据集摘要 |
 | `POST /api/import` | `text` CSV 文本、`name` 名称、可选 `previous` 旧数据集编号 | `dataset` 数据集摘要 |
 | `POST /api/strategy` | `name` 名称、`config` 策略参数对象、可选 `dataset` 数据集编号 | `strategy` 含 `id`、`name`、`config` 和随配置保存的数据集编号 |
 | `POST /api/backtest` | `dataset` 数据集编号、`config` 策略参数对象 | 和命令行相同的回测结果 |

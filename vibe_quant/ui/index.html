@@ -40,7 +40,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#workspace" aria-label="Vibe-Quant 策略工作台">
-        <svg class="brand-mark" aria-hidden="true"><use href="#brand-v"/></svg><span>Vibe-Quant</span><small>V1.3</small>
+        <svg class="brand-mark" aria-hidden="true"><use href="#brand-v"/></svg><span>Vibe-Quant</span><small>V1.4</small>
       </a>
       <nav class="navigation" aria-label="工作区">
         <button type="button" data-view="data"><svg class="icon"><use href="#i-data"/></svg>数据中心</button>
@@ -92,7 +92,7 @@
             <div class="form-section">
               <label class="field"><span>策略来源</span><select name="template" id="template-select"><option value="0">自定义组合</option></select></label>
               <details id="locked-rules" class="locked-rules" hidden><summary>查看模板默认规则</summary><p class="muted locked-note">这里是模板的默认规则。资金、名额、调仓频率和资金分配以下面的设置为准。</p><ul id="template-rules" class="rule-list"></ul></details>
-              <a id="template-community" class="text-action" target="_blank" rel="noopener noreferrer" hidden>打开社区原帖<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+              <a id="template-community" class="text-action" target="_blank" rel="noopener noreferrer" hidden><span>打开社区原帖</span><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
               <p id="template-note" class="notice" hidden></p>
               <div class="fields two dates">
                 <label class="field"><span>开始日期</span><input type="date" name="start"></label>
@@ -107,14 +107,14 @@
                 <label class="field" id="frequency-custom" hidden><span>调仓间隔（交易日）</span><input name="interval" type="number" min="1" step="1" value="5"></label>
                 <label class="field"><span>持有名额</span><input name="slots" type="number" min="1" step="1" required value="4"></label>
                 <label class="field"><span>保留名次</span><input name="keep" type="number" min="0" step="1" required value="8"></label>
-                <label class="field"><span>资金分配</span><select name="sizing"><option value="slots">按持有名额等分</option><option value="picks">按选出只数等分</option></select></label>
+                <label class="field sizing-field"><span>资金分配</span><select name="sizing"><option value="slots">按持有名额等分</option><option value="picks">按选出只数等分</option><option value="epo">按 EPO 仓位分配（仅 ETF）</option></select></label>
               </div>
-              <div class="checks"><label class="check"><input type="checkbox" name="reweight">调仓时重新等权</label><label class="check"><input type="checkbox" name="retry_sells">清仓没卖完的每日接着卖</label></div>
+              <div class="checks"><label class="check"><input type="checkbox" name="reweight"><span id="reweight-equal">调仓时重新等权</span><span id="reweight-epo" hidden>调仓时调到新仓位</span></label><label class="check"><input type="checkbox" name="retry_sells">清仓没卖完的每日接着卖</label></div>
             </div>
             <div id="custom-rules">
               <div class="form-section">
                 <h3>股票池</h3>
-                <div class="checks"><label class="check"><input type="checkbox" name="boards" value="main" checked>主板</label><label class="check"><input type="checkbox" name="boards" value="gem" checked>创业板</label><label class="check"><input type="checkbox" name="boards" value="star" checked>科创板</label></div>
+                <div class="checks"><label class="check"><input type="checkbox" name="boards" value="main" checked>主板</label><label class="check"><input type="checkbox" name="boards" value="gem" checked>创业板</label><label class="check"><input type="checkbox" name="boards" value="star" checked>科创板</label><label class="check"><input type="checkbox" name="boards" value="etf">ETF</label></div>
                 <label class="check"><input type="checkbox" name="exclude_st" checked>剔除 ST 股票</label>
                 <p id="st-notice" class="notice" hidden></p>
                 <details id="industry-details" class="industry-details" hidden><summary><span>限定行业</span><span id="industry-count" class="small-count"></span></summary><div id="industry-list" class="checks industry-list"></div></details>
@@ -171,8 +171,8 @@
         <section class="panel"><div class="panel-head dataset-quality-head"><div><h2>数据质量</h2><p id="dataset-quality-name" class="subtle"></p></div><a id="export-cleaned-data" class="button" download hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>导出清洗数据 CSV</a></div><div id="data-quality" class="quality-body"></div></section>
         <section class="panel"><div class="panel-head"><div><h2>拉取公开行情</h2><p class="subtle">按选定代码从 A-Stock-Data 拉取历史数据</p></div></div>
           <form id="fetch-form" class="data-form">
-            <label class="field"><span>沪深 A 股代码，最多 20 只</span><input name="codes" placeholder="000001, 600519" required></label>
-            <label class="field compact"><span>交易日数</span><input name="count" type="number" min="120" max="640" value="360" required></label>
+            <label class="field"><span>沪深 A 股或 ETF 代码，最多 20 只</span><input name="codes" placeholder="000001, 600519" required></label>
+            <label class="field compact"><span>交易日数（全是 ETF 时最多 3200）</span><input name="count" type="number" min="120" max="3200" value="360" required></label>
             <label class="check" id="fetch-update-option" hidden><input name="update" type="checkbox">用当前数据集更新</label>
             <button type="submit" class="button primary"><svg class="icon"><use href="#i-download"/></svg><span>联网拉取</span></button>
           </form>
@@ -226,7 +226,7 @@
       <header class="page-head report-page-head">
         <div><h1 id="report-title">回测报告</h1><p id="report-context">选择策略并运行回测后查看</p></div>
         <div class="page-actions">
-          <a id="report-community" class="button" target="_blank" rel="noopener noreferrer" hidden><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>社区原帖</a>
+          <a id="report-community" class="button" target="_blank" rel="noopener noreferrer" hidden><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span>社区原帖</span></a>
           <button type="button" class="button" id="copy-report-summary" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>复制讨论摘要</button>
           <button type="button" class="button" id="export-report-json" disabled><svg class="icon"><use href="#i-download"/></svg>导出 JSON</button>
           <button type="button" class="button" id="export-report-csv" disabled><svg class="icon"><use href="#i-download"/></svg>导出曲线 CSV</button>

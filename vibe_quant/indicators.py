@@ -51,6 +51,9 @@ for days in (20, 250):
 for days in (20, 40):
     FACTORS[f"range{days}"] = Factor(f"{days} 日价格区间", "价格", days, "最高复权价 ÷ 最低复权价", "range")
 
+FACTORS["trend34"] = Factor(
+    "34 日趋势强度", "价格", 34, "对数复权收盘价按日回归，(e^(斜率 × 250) − 1) × R²", "trend")
+
 for key, label in {
     "cap": "总市值", "float_cap": "流通市值", "float_shares": "流通股本",
     "pe": "滚动市盈率", "pb": "市净率", "ps": "滚动市销率", "pcf": "市现率",
@@ -110,6 +113,21 @@ def _correlation(xs: list[float], ys: list[float]) -> Optional[float]:
     return max(-1.0, min(1.0, math.fsum(a / x_size * (b / y_size) for a, b in zip(x, y))))
 
 
+def _trend(prices: list[float]) -> Optional[float]:
+    """Annualized growth of the log-price regression line, scaled by how well the line fits."""
+    if min(prices) == max(prices):
+        return 0.0
+    logs = [math.log(price) for price in prices]
+    middle, average = (len(logs) - 1) / 2, fmean(logs)
+    spread = math.fsum((day - middle) ** 2 for day in range(len(logs)))
+    cross = math.fsum((day - middle) * (value - average) for day, value in enumerate(logs))
+    total = math.fsum((value - average) ** 2 for value in logs)
+    try:
+        return math.expm1(cross / spread * 250) * min(1.0, cross * cross / (spread * total))
+    except OverflowError:
+        return None
+
+
 class History:
     def __init__(self, dataset: dict):
         if not isinstance(dataset, dict) or dataset.get("source") not in ("synthetic", "astock", "import"):
@@ -159,7 +177,7 @@ class History:
         if not index_only:
             board, age, st = row.get("board"), row.get("age"), row.get("st")
             expected = rules._code_board(code, self.synthetic)
-            if board not in ("main", "gem", "star") or (expected and board != expected):
+            if board not in rules.BOARDS or (expected and board != expected):
                 raise ValueError(f"{session} {code}: board 与支持的证券板块不符")
             if type(age) is not int or age < 0:
                 raise ValueError(f"{session} {code}: age 须为非负交易日数")
@@ -218,6 +236,8 @@ class History:
             return None
         if operation == "bias":
             return prices[-1] / fmean(prices) - 1
+        if operation == "trend":
+            return _trend(prices)
         if operation in ("return", "change"):
             result = prices[-1] / prices[0] - 1
             return result * 100 if operation == "change" else result

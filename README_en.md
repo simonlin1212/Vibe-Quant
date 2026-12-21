@@ -2,14 +2,14 @@
 <h1 align="center">Vibe-Quant</h1>
 <p align="center">
   <b>Download Vibe-Quant and turn your AI Agent into your personal quant researcher.</b><br>
-  V1.3 · Chinese A-shares · Offline examples · Data cleaning · Multi-factor screening · Daily backtests · Community research
+  V1.4 · Chinese A-shares and ETFs · Offline examples · Data cleaning · Multi-factor screening · Daily backtests · Community research
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Personal%20Use%20Only-1778B6.svg" alt="Personal noncommercial use only"></a>
   <img src="https://img.shields.io/badge/Python-3.9%2B-3572A5.svg" alt="Python 3.9+">
   <a href="https://github.com/simonlin1212/Vibe-Quant/stargazers"><img src="https://img.shields.io/badge/Star_on-GitHub-24292F.svg" alt="Star on GitHub"></a>
-  <a href="strategies/README.md"><img src="https://img.shields.io/badge/strategies-41-008D83.svg" alt="41 strategies"></a>
-  <a href="docs/backtest_en.md"><img src="https://img.shields.io/badge/factors-65-007B74.svg" alt="65 factors"></a>
+  <a href="strategies/README.md"><img src="https://img.shields.io/badge/strategies-42-008D83.svg" alt="42 strategies"></a>
+  <a href="docs/backtest_en.md"><img src="https://img.shields.io/badge/factors-66-007B74.svg" alt="66 factors"></a>
 </p>
 <p align="center">
   <a href="https://www.vibe-quant.com/"><b>Website</b></a> · <a href="https://www.vibe-quant.com/community/"><b>Community</b></a><br>
@@ -26,9 +26,9 @@
 
 | Page | What you can do |
 |---|---|
-| **Data** | Fetch public daily prices for A-shares or import your own CSV, update prices and review the data cleaning report. |
-| **Strategies** | Browse [41 public strategies across 7 categories](strategies/README.md), including small caps and low-volatility dividend stocks. Inspect the rules, run a backtest or copy a task for your agent. |
-| **Factors** | Explore **65 built-in factors**. Check each formula, how many trading days it needs and which factors your data supports. |
+| **Data** | Fetch public daily prices for A-shares and ETFs or import your own CSV, update prices and review the data cleaning report. |
+| **Strategies** | Browse [42 public strategies across 8 categories](strategies/README.md), including small caps, low-volatility dividend stocks and ETF rotation. Inspect the rules, run a backtest or copy a task for your agent. |
+| **Factors** | Explore **66 built-in factors**. Check each formula, how many trading days it needs and which factors your data supports. |
 | **Builder** | Choose a stock universe and industries, combine filters and set factor weights, portfolio size, position sizing, rebalancing frequency and trading costs. |
 | **Report** | Compare the equity curve with a benchmark and review maximum drawdown, Calmar ratio, turnover, average cash and monthly returns. Inspect holdings, trades and reasons for unfilled orders. |
 
@@ -77,17 +77,18 @@ python3 -m vibe_quant demo 1
 python3 -m vibe_quant backtest --strategy 1 --data demo
 ```
 
-`show` lists the rules, required fields and discussion link. `demo` screens 180 fictional stocks at a single close. `backtest` uses a separate history of 30 fictional stocks across 780 simulated weekdays to evaluate the selected period. The samples are generated independently. A matching ticker does not link positions across the two runs.
+`show` lists the rules, required fields and discussion link. `demo` screens 180 fictional stocks at a single close, or 13 fictional ETFs for VQ42. `backtest` uses a separate history of 30 fictional stocks and 8 fictional ETFs across 780 simulated weekdays to evaluate the selected period. The samples are generated independently. A matching ticker does not link positions across the two runs.
 
 ## Experiments
 
-The [41 public strategies](strategies/README.md) fall into seven groups covering price and volume, small caps, dividends, low volatility and risk controls, value, multi-factor portfolios, and quality growth. Each card documents the stock universe, filters, rankings, position sizes and rebalancing rules, with commands and a discussion link.
+The [42 public strategies](strategies/README.md) fall into eight groups covering price and volume, small caps, dividends, low volatility and risk controls, value, multi-factor portfolios, quality growth, and ETF rotation. Each card documents the universe, filters, rankings, position sizes and rebalancing rules, with commands and a link to the discussion or the source of the rules.
 
 | Research question | Strategy | Community study |
 |---|---|---|
 | How do existing positions change the selection? | [VQ01 Small-cap mean reversion](strategies/VQ01.md) | [Retention rules](https://www.vibe-quant.com/community/?post=53) |
 | How much does more frequent rebalancing cost? | [VQ03 Monthly dividend and low-volatility strategy](strategies/VQ03.md) | [Dividends and volatility](https://www.vibe-quant.com/community/?post=51) |
 | How do you combine earnings yield and book-to-market rankings? | [VQ06 Value using EP + BP](strategies/VQ06.md) | [Value portfolio](https://www.vibe-quant.com/community/?post=48) |
+| How much of each ETF do you buy once three are selected? | [VQ42 Monthly momentum rotation across 13 ETFs](strategies/VQ42.md) | [Source of the rules](https://www.joinquant.com/post/47208) |
 
 ![Strategy library with screening rules, data requirements, study periods and a link to the discussion](assets/library_en.png)
 
@@ -121,15 +122,34 @@ Weekly rebalancing cost an extra **CNY 112.01** in this run. A scheduled review 
 
 You can also choose the weekday used for selection. Changing only `frequency` to `weekly-wed` gives 36 fills and CNY 214.00 in fees. `weekly-thu` gives 42 fills and CNY 251.79. If a rule's result shifts sharply with the weekday, suspect luck first.
 
-Three more settings can change the result. All are off by default.
+These settings can also change the result. For stock strategies, all are off by default.
 
 | Setting | Effect |
 |---|---|
 | `"sizing": "picks"` | When too few stocks qualify, split equity by the number selected. By default, unfilled places stay in cash |
 | `"retry_sells": true` | Keep trying every session to sell a holding blocked by a limit-down or suspension. By default, it waits for the next rebalance |
+| `"sizing": "epo"` | For ETF strategies only. Sizes each holding from its last 1,199 daily returns. This is the default for VQ42 |
 | `"industries": ["示例软件"]` | Limit a custom strategy to these industries. `示例软件` (sample software) is a label in the synthetic data. Real data must include daily industry labels, which prices fetched from public sources do not have |
 
 Adding `"sizing": "picks"` to the monthly configuration cuts average cash from 69.7% to 6.8%. Total return rises from 3.38% to 13.95%, and maximum drawdown widens from 8.29% to 24.83%. [Settings](docs/backtest_en.md) · [More experiments](docs/lab.md) · [Video exercises](videos/README.md)
+
+### VQ42 · Holding 3 of 13 ETFs each month
+
+On the first trading day of each month, the strategy picks the three cross-asset ETFs with the strongest and steadiest gains over the last 34 sessions. It then sizes them with EPO (Enhanced Portfolio Optimization), which weighs average returns, volatility and correlation together. The rules come from a [public post on the JoinQuant forum](https://www.joinquant.com/post/47208) (in Chinese). The code here was written from scratch.
+
+```bash
+python3 -m vibe_quant backtest --strategy 42 --data demo
+```
+
+The ETFs in the synthetic example are fictional and only show how the strategy runs. The table below is a historical backtest on real daily prices from 2019-08-30 to 2026-12-21, after costs of 0.1% per side. It is not live trading, and this strategy has no research period.
+
+| Portfolio | Annualized return | Maximum drawdown |
+|---|---:|---:|
+| VQ42 | 28.06% | 29.87% |
+| The same 13 ETFs, equally weighted | 7.34% | 32.76% |
+| CSI 300 ETF | 2.49% | 42.12% |
+
+**Read these figures with caution.** The 13 ETFs were chosen with hindsight. With the same rules and every ETF listed at the time, the annualized return from 2013-10-31 to 2026-11-13 is 10.9% and the maximum drawdown is 61.1%. A single telecom ETF earned 52.5% of the net profit. Without 2025, the total return falls from 510.0% to 237%. [Full rules, download command and results by period](strategies/VQ42.md)
 
 ## Historical data
 
@@ -137,10 +157,10 @@ You can run every strategy offline with the built-in synthetic data. Before usin
 
 | Source | What you can do | What to check |
 |---|---|---|
-| Synthetic example | Run all 41 templates offline | All stocks and prices are fictional |
-| [A-Stock-Data](https://github.com/simonlin1212/a-stock-data) public daily bars | Request 1–20 Shanghai or Shenzhen A-shares for 120–640 sessions at a time | Coverage may be shorter. Historical special treatment (ST) flags, market caps and financial data may be missing |
+| Synthetic example | Run all 42 templates offline | All stocks, ETFs and prices are fictional |
+| [A-Stock-Data](https://github.com/simonlin1212/a-stock-data) public daily bars | Request 1–20 Shanghai or Shenzhen A-shares or ETFs for 120–640 sessions at a time, or up to 3,200 sessions when every code is an ETF | Coverage may be shorter. Historical special treatment (ST) flags, market caps and financial data may be missing |
 | [Local CSV](docs/history_en.md) | Merge rows by ticker and date, add historical fields, industries or custom factors | Use only information available on the signal date. Never fill past observations with a current snapshot |
-| [Single-day screen](docs/data_en.md) | `fetch` covers 15 strategies directly. The other 26 need additional fields | A complete snapshot does not guarantee a complete time series |
+| [Single-day screen](docs/data_en.md) | `fetch` covers 15 strategies directly. The other 26 need additional fields. VQ42 runs on daily history only and has no single-day fetch | A complete snapshot does not guarantee a complete time series |
 
 **Fetching data requires a network connection.** The data providers receive the tickers you select. The example tickers are test inputs. The repository includes the download and cleaning tools. You obtain the market data locally. The default storage directory for data and saved strategies is `~/.vibe-quant`.
 
@@ -185,9 +205,9 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
 ## Disclaimer
 
-This project is for research and simulation. It does not connect to a broker, place live orders or provide investment advice. The portfolio and benchmark use unadjusted prices for valuation. Account for cash dividends, bonus shares and stock splits separately.
+This project is for research and simulation. It does not connect to a broker, place live orders or provide investment advice. The portfolio and benchmark use unadjusted prices for valuation. For stocks, account for cash dividends, bonus shares and splits separately. ETF splits and distributions are included through the price adjustment ratio, with distributions reinvested at the ex-dividend price free of charge.
 
-The community published 41 of 60 tested strategies after selecting those with positive annualized returns in the research, validation and holdout periods. Using the holdout for selection introduces selection bias and prevents it from serving as an independent test. Local synthetic examples demonstrate the rules. Historical and simulated results do not predict future performance.
+VQ01 to VQ41 are the 41 of 60 tested strategies that the community published after selecting those with positive annualized returns in the research, validation and holdout periods. Using the holdout for selection introduces selection bias and prevents it from serving as an independent test. VQ42 is not part of that study. It has no research period, and its ETFs were chosen with hindsight. Local synthetic examples demonstrate the rules. Historical and simulated results do not predict future performance.
 
 ## License
 

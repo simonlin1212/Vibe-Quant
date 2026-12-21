@@ -46,14 +46,15 @@ class CliTest(unittest.TestCase):
         code, result = self.invoke("list")
         self.assertEqual(code, 0)
         entries = result["strategies"]
-        self.assertEqual([entry["id"] for entry in entries], list(range(1, 42)))
+        self.assertEqual([entry["id"] for entry in entries], list(range(1, 43)))
         self.assertTrue(entries[0]["can_fetch"])
         for entry in entries:
-            self.assertTrue(entry["url"].startswith("https://www.vibe-quant.com/community/?post="))
+            source = "https://www.joinquant.com/post/" if entry["id"] == 42 else "https://www.vibe-quant.com/community/?post="
+            self.assertTrue(entry["url"].startswith(source))
             self.assertEqual(entry["can_fetch"], not entry["unsupported_fields"])
 
     def test_every_public_strategy_runs_on_synthetic_data(self):
-        for sid in range(1, 42):
+        for sid in range(1, 43):
             with self.subTest(strategy=sid):
                 code, result = self.invoke("demo", str(sid))
                 self.assertEqual(code, 0)
@@ -185,7 +186,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual((result["peak_position"], result["trough_position"]), (2, 3))
 
     def test_invalid_arguments_and_series_use_stderr_json(self):
-        for args in (("show", "42"), ("fetch", "1"), ("review", "0,0,0,100"), ("metrics", "1,nan")):
+        for args in (("show", "43"), ("fetch", "1"), ("review", "0,0,0,100"), ("metrics", "1,nan")):
             with self.subTest(args=args):
                 code, result = self.invoke(*args)
                 self.assertNotEqual(code, 0)

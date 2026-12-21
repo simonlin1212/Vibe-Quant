@@ -38,6 +38,16 @@ def _stock(code):
     raise ValueError(f"{code} 不属于本适配器支持的沪深主板、创业板或科创板 A 股")
 
 
+def _security(code):
+    """Return the market symbol and board of a stock or an exchange-traded fund."""
+    if isinstance(code, str) and re.fullmatch(r"[0-9]{6}", code):
+        if code.startswith(("51", "52", "53", "56", "58")):
+            return "sh" + code, "etf"
+        if code.startswith("159"):
+            return "sz" + code, "etf"
+    return _stock(code)
+
+
 def _close_date(quote, sessions, now):
     day = sessions[-1]
     ceiling = now.date() - timedelta(days=now.time() < _AFTER_HOURS_CLOSE)
@@ -117,6 +127,8 @@ def fetch_rows(codes: list[str], fields: list[str], *, policy: Optional[dict] = 
     """Fetch the latest close, with factor fields for rows that pass an optional pool policy."""
     if not codes or isinstance(codes, str):
         raise ValueError("请传入至少一只沪深 A 股的六位代码列表")
+    if any(_security(code)[1] == "etf" for code in codes):
+        raise ValueError("最近收盘选股只支持股票。ETF 请先取历史日线，再用回测查看排名")
     stocks = [_stock(code) for code in codes]
     if len(stocks) != len(set(stocks)):
         raise ValueError("股票代码不可重复")

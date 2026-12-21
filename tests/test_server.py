@@ -19,21 +19,30 @@ from vibe_quant.demo import demo_rows
 class CatalogTest(unittest.TestCase):
     def test_community_history_matches_each_published_card(self):
         entries = rules._catalog()
-        self.assertEqual([entry["id"] for entry in entries], list(range(1, 42)))
-        self.assertEqual(len({entry["post"] for entry in entries}), 41)
+        self.assertEqual([entry["id"] for entry in entries], list(range(1, 43)))
+        self.assertEqual(len({rules.source_url(entry) for entry in entries}), 42)
         for entry in entries:
             sid = entry["id"]
             with self.subTest(sid=sid):
                 card = (server.PACKAGE.parent / "strategies" / f"VQ{sid:02d}.md").read_text(encoding="utf-8")
                 self.assertIn(f"\n# VQ{sid:02d} · {entry['title']}\n", card)
-                self.assertIn(f"]({server.POST_URL.format(entry['post'])})", card.splitlines()[0])
+                self.assertIn(f"]({rules.source_url(entry)})", card.splitlines()[0])
                 section = card.split("## 公开历史回测\n", 1)[1].split("\n## ", 1)[0]
                 parts = re.findall(r"^\| (全区间|研究段|验证段|留出段) \| (.+?) \| (.+?%) \| (.+?%) \|$", section, re.M)
-                self.assertEqual([name for name, *_ in parts], ["全区间", "研究段", "验证段", "留出段"])
+                names = ["全区间", "研究段", "验证段", "留出段"]
+                if sid == 42:  # 13 只 ETF 在研究段大多还没上市，只有两段；折扣说明要和成绩写在一起
+                    names.remove("研究段")
+                self.assertEqual([name for name, *_ in parts], names)
                 periods = [{"name": name, "range": span, "annual": annual, "drawdown": drawdown}
                            for name, span, annual, drawdown in parts]
-                checks = next(line for line in section.splitlines() if line.startswith("同时跑赢两只对照 ETF · "))
-                self.assertEqual(entry["community"], {"periods": periods, "checks": checks})
+                expected = {"periods": periods}
+                if sid == 42:
+                    expected |= {"checks": "", "notes": re.findall(r"^- (.+)$", section, re.M)}
+                    self.assertGreaterEqual(len(expected["notes"]), 5)
+                else:
+                    expected["checks"] = next(line for line in section.splitlines()
+                                              if line.startswith("同时跑赢两只对照 ETF · "))
+                self.assertEqual(entry["community"], expected)
 
 
 class ServerTest(unittest.TestCase):
@@ -114,7 +123,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.httpd.server_address[0], "127.0.0.1")
         status, state = self.request("GET", "/api/state?dataset=demo")
         self.assertEqual(status, 200)
-        self.assertEqual((state["name"], state["version"]), ("vibe-quant", "V1.3"))
+        self.assertEqual((state["name"], state["version"]), ("vibe-quant", "V1.4"))
         self.assertEqual(state["active"], state["datasets"][0])
         self.assertEqual(state["industries"], ["示例制造"])
         self.assertEqual(state["active"]["start"], "2025-01-06")
@@ -126,11 +135,11 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(state["templates"][0]["can_fetch"])
         self.assertTrue(state["templates"][-1]["available"])
         self.assertFalse(state["templates"][-1]["can_fetch"])
-        self.assertEqual(len(state["templates"]), 41)
+        self.assertEqual(len(state["templates"]), 42)
         for template, entry in zip(state["templates"], catalog):
             self.assertEqual(template["id"], entry["id"])
             self.assertEqual(template["community"], entry["community"])
-            self.assertEqual(template["url"], server.POST_URL.format(entry["post"]))
+            self.assertEqual(template["url"], rules.source_url(entry))
             fields = rules.required(entry["id"])
             self.assertEqual(template["required_fields"], fields)
             unsupported = [field for field in fields if field not in astock.SUPPORTED]
@@ -145,7 +154,7 @@ class ServerTest(unittest.TestCase):
         status, reply = self.request("GET", "/api/demo?strategy=27")
         self.assertEqual(status, 200, reply)
         self.assertEqual(reply, {**expected, "source": "synthetic", "input_rows": len(rows), "ok": True})
-        for route in ("/api/demo", "/api/demo?strategy=0", "/api/demo?strategy=42"):
+        for route in ("/api/demo", "/api/demo?strategy=0", "/api/demo?strategy=43"):
             self.assertEqual(self.request("GET", route)[0], 400)
         self.history.demo.assert_not_called()
 
@@ -235,8 +244,8 @@ class ServerTest(unittest.TestCase):
             server.replay(config, data="demo", strategy=1)
         with self.assertRaisesRegex(ValueError, "--data"):
             server.replay(strategy=1)
-        for number in (0, 42, True, "1"):
-            with self.subTest(number=number), self.assertRaisesRegex(ValueError, "1 到 41"):
+        for number in (0, 43, True, "1"):
+            with self.subTest(number=number), self.assertRaisesRegex(ValueError, "1 到 42"):
                 server.replay(data="demo", strategy=number)
         self.backtest.run.assert_not_called()
 

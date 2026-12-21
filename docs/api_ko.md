@@ -1,6 +1,6 @@
 [简体中文](api.md) · [English](api_en.md) · **한국어**
 
-# Vibe-Quant V1.3 로컬 API
+# Vibe-Quant V1.4 로컬 API
 
 저장소 최상위 폴더에서 Python 3.9 이상으로 명령을 실행하세요.
 
@@ -12,7 +12,7 @@ python3 -m vibe_quant backtest --config exported-strategy.json
 python3 -m vibe_quant backtest --config strategy.json --data quotes.csv
 ```
 
-기본 주소는 `http://127.0.0.1:8765/`입니다. `--strategy`와 `--config` 중 하나만 사용하세요. 전략 번호는 1부터 41까지이며 `--data`에 `demo`, 로컬 데이터 세트 ID 또는 UTF-8 CSV 경로를 지정하세요. 화면에서 내보낸 파일에는 `dataset`과 `config`가 모두 들어 있습니다. 설정값만 있는 파일에는 `--data`가 필요합니다. 내보낸 설정으로 데이터 세트를 바꿔 실행하려면 기간을 확인하고 설정값만 담은 파일과 새 `--data` 값을 사용하세요. `backtest --data demo`로 기본 전략 1을 실행할 수 있습니다.
+기본 주소는 `http://127.0.0.1:8765/`입니다. `--strategy`와 `--config` 중 하나만 사용하세요. 전략 번호는 1부터 42까지이며 `--data`에 `demo`, 로컬 데이터 세트 ID 또는 UTF-8 CSV 경로를 지정하세요. 화면에서 내보낸 파일에는 `dataset`과 `config`가 모두 들어 있습니다. 설정값만 있는 파일에는 `--data`가 필요합니다. 내보낸 설정으로 데이터 세트를 바꿔 실행하려면 기간을 확인하고 설정값만 담은 파일과 새 `--data` 값을 사용하세요. `backtest --data demo`로 기본 전략 1을 실행할 수 있습니다.
 
 ## 명령줄에서 과거 데이터 관리하기
 
@@ -32,9 +32,9 @@ python3 -m vibe_quant backtest --config strategy.json --data quotes.csv
 | 요청 | 입력 | 성공 결과 |
 | --- | --- | --- |
 | `GET /api/state?dataset=demo` | 쿼리 `dataset`, 기본값 `demo` | 제품명과 버전, 데이터 세트 요약, 활성 데이터, 저장한 전략, 팩터, 업종 이름과 템플릿 |
-| `GET /api/demo?strategy=1` | 내장 `strategy` 번호 1~41 | 하루치 가상 선별 결과. `source`는 `synthetic` |
+| `GET /api/demo?strategy=1` | 내장 `strategy` 번호 1~42 | 하루치 가상 선별 결과. `source`는 `synthetic` |
 | `GET /api/data.csv?dataset=demo` | 쿼리 `dataset`에 `demo` 또는 로컬 ID | 일봉과 사용 가능한 팩터를 담은 UTF-8 CSV |
-| `POST /api/fetch` | 여섯 자리 종목 코드 배열 `codes`, 거래일 수 `count` 120~640일(기본 360일), 선택 사항인 이전 데이터 세트 ID `previous` | `dataset` 요약 |
+| `POST /api/fetch` | 여섯 자리 주식 또는 ETF 코드 배열 `codes`, 거래일 수 `count` 120~640일(기본 360일, 모두 ETF이면 최대 3,200일), 선택 사항인 이전 데이터 세트 ID `previous` | `dataset` 요약 |
 | `POST /api/import` | CSV 본문 `text`, 이름 `name`, 선택 사항인 이전 ID `previous` | `dataset` 요약 |
 | `POST /api/strategy` | 이름 `name`, 설정 객체 `config`, 선택 사항인 `dataset` ID | `id`, `name`, `config`와 함께 저장한 데이터 세트 ID가 포함된 `strategy` |
 | `POST /api/backtest` | `dataset` ID와 설정 객체 `config` | 명령줄과 같은 백테스트 결과 |

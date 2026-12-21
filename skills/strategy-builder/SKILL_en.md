@@ -2,7 +2,7 @@
 
 # Turn an idea into a stock screen
 
-Match a Chinese A-share idea to one of 41 strategies, define the rules and run a screen.
+Match a Chinese A-share idea to one of 42 strategies, define the rules and run a screen.
 
 Read [AGENTS_en.md](../../AGENTS_en.md) from the Vibe-Quant root. If you cannot find the repository, ask the user where they downloaded it.
 
@@ -13,7 +13,7 @@ Read [AGENTS_en.md](../../AGENTS_en.md) from the Vibe-Quant root. If you cannot 
 
 Provide a table of the universe, filters, ranking, position limit, rebalance timing and retention rules. Include one command you actually ran and the matching discussion link. Keep published performance attached to the original strategy. A modified version needs its own run.
 
-## Run a historical test in V1.3
+## Run a historical test in V1.4
 
 Read [backtest conventions](../../docs/backtest_en.md) and [historical data](../../docs/history_en.md). Translate the request into a universe, filters, ranking directions and weights, position count, rebalance frequency and costs. Check the dataset's dates and factors before exporting a compatible configuration. The user can edit it in the browser with `python3 -m vibe_quant ui`.
 

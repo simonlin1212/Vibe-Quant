@@ -8,7 +8,7 @@
 | 比较周几选股、资金怎么分 | [两组对照实验](lab.md) · [配置项取值](backtest.md) |
 | 请求公开历史数据 | `python3 -m vibe_quant data fetch --codes 000001,600519 --count 360` · [价量组合](../examples/price-volume.json) |
 | 清洗日线、核对回测 | [历史数据](history.md) · [回测口径](backtest.md) |
-| 找一条可以复算的策略 | [按七类查找 41 条策略](../strategies/README.md) |
+| 找一条可以复算的策略 | [按八类查找 42 条策略](../strategies/README.md) |
 | 查策略实现和规则参数 | [选股代码](../vibe_quant/rules.py) · [策略设定](../vibe_quant/catalog.json) |
 | 确认数据字段在哪里取 | [本仓库的取数方式](data.md) · [A-Stock-Data 公开说明](https://github.com/simonlin1212/a-stock-data/blob/v3.11.1/SKILL.md) |
 | 看每个变量的单位和公式 | [字段字典](factors.md) |

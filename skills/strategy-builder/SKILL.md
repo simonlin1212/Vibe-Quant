@@ -1,6 +1,6 @@
 ---
 name: strategy-builder
-description: 把用户提出的 A 股研究想法匹配到 Vibe-Quant 的 41 条策略，生成可核对的规则并运行一次候选筛选。适用于搭建选股方案、比较候选或用现有模型试算。 Match a Chinese A-share idea to one of 41 strategies, define the rules and run a screen. 중국 A주 투자 아이디어를 41개 전략과 비교하고 선별 규칙을 정해 후보 종목을 찾습니다.
+description: 把用户提出的 A 股研究想法匹配到 Vibe-Quant 的 42 条策略，生成可核对的规则并运行一次候选筛选。适用于搭建选股方案、比较候选或用现有模型试算。 Match a Chinese A-share idea to one of 42 strategies, define the rules and run a screen. 중국 A주 투자 아이디어를 42개 전략과 비교하고 선별 규칙을 정해 후보 종목을 찾습니다.
 ---
 
 **简体中文** · [English](SKILL_en.md) · [한국어](SKILL_ko.md)
@@ -18,6 +18,6 @@ description: 把用户提出的 A 股研究想法匹配到 Vibe-Quant 的 41 条
 
 交付一张含股票池、过滤、排序、持仓上限、调仓时点、保留条件的表，再给一条实际运行的命令和对应社区链接。不得把原版历史收益归给用户改写的变体。
 
-## 在 V1.3 里跑历史策略
+## 在 V1.4 里跑历史策略
 
 需要多期验证时，读 [docs/backtest.md](../../docs/backtest.md) 与 [docs/history.md](../../docs/history.md)。把用户的自然语言拆成股票池、过滤条件、排序方向和权重、留仓数量、调仓频率以及成本。先核对所选数据集的日期和可用因子，再导出能被回测命令读取的配置。允许用户先用 `python3 -m vibe_quant ui` 在浏览器里修改参数。用户给了配置文件时，原样保存基线，用 `python3 -m vibe_quant backtest --config local/strategy.json` 执行，返回第一组信号和下一交易日的成交情况。文件只含策略参数时，必须附上 `--data` 指定数据集编号或 CSV 路径。只有用户选择示例时才用 `--data demo`。
